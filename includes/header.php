@@ -1,11 +1,16 @@
 <?php
+<<<<<<< HEAD
 // Kerangka halaman setelah login (SITAS Academic Pulse).
 // Set $judulHalaman sebelum require file ini. Opsional: $subjudulHalaman, $aksiHeaderHtml, $sembunyikanHeader.
+=======
+// Kerangka halaman setelah login. Set $judulHalaman sebelum require file ini.
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/menu.php';
 
 wajib_login();
 $pengguna = pengguna_login();
+<<<<<<< HEAD
 $peran    = (string) peran_aktif();
 $menu     = menu_untuk($peran);
 $judulHalaman    = $judulHalaman ?? 'Dashboard';
@@ -16,6 +21,11 @@ $sembunyikanHeader = $sembunyikanHeader ?? false;
 $notifTopbar = notifikasi_terbaru((int) $pengguna['id'], 5);
 $inisial     = inisial_nama((string) $pengguna['nama']);
 $berandaUrl  = url(url_beranda_peran($peran));
+=======
+$peran    = peran_aktif();
+$menu     = menu_untuk((string) $peran);
+$judulHalaman = $judulHalaman ?? 'Dashboard';
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -23,6 +33,7 @@ $berandaUrl  = url(url_beranda_peran($peran));
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><?= e($judulHalaman) ?> | <?= e(APP_NAME) ?></title>
+<<<<<<< HEAD
   <script>
     (function () {
       try {
@@ -95,10 +106,36 @@ $berandaUrl  = url(url_beranda_peran($peran));
       <?php foreach ($menu as $item):
           [$label, $path, $tahap] = $item;
           $ikon  = $item[3] ?? 'circle';
+=======
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+</head>
+<body>
+<div class="layout">
+
+  <aside class="sidebar" id="sidebar">
+    <div class="brand">
+      <span class="brand-logo">S</span>
+      <div><strong><?= e(APP_NAME) ?></strong><small>Tugas Akhir & Skripsi</small></div>
+    </div>
+
+    <div class="peran-aktif">
+      <small>Masuk sebagai</small>
+      <strong><?= e(NAMA_PERAN[$peran] ?? '-') ?></strong>
+      <?php if (count(daftar_peran()) > 1): ?>
+        <a href="<?= e(url('pilih-peran.php')) ?>">Ganti peran</a>
+      <?php endif; ?>
+    </div>
+
+    <nav class="menu">
+      <?php foreach ($menu as [$label, $path, $tahap]):
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
           $siap  = $tahap <= TAHAP_SELESAI;
           $aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $path);
       ?>
         <?php if ($siap): ?>
+<<<<<<< HEAD
           <a href="<?= e(url($path)) ?>" class="<?= $aktif ? 'aktif' : '' ?>">
             <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($ikon) ?></span>
             <span><?= e($label) ?></span>
@@ -108,10 +145,16 @@ $berandaUrl  = url(url_beranda_peran($peran));
             <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($ikon) ?></span>
             <span><?= e($label) ?></span>
           </span>
+=======
+          <a href="<?= e(url($path)) ?>" class="<?= $aktif ? 'aktif' : '' ?>"><?= e($label) ?></a>
+        <?php else: ?>
+          <span class="nonaktif" title="Dibuat pada Tahap <?= (int) $tahap ?>"><?= e($label) ?><em>Tahap <?= (int) $tahap ?></em></span>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
         <?php endif; ?>
       <?php endforeach; ?>
     </nav>
 
+<<<<<<< HEAD
     <div style="border-top:1px solid var(--outline-variant); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
       <div class="user-chip">
         <div class="avatar-circle <?= $peran !== 'mahasiswa' ? 'avatar-dark' : '' ?>"><?= e($inisial) ?></div>
@@ -250,4 +293,24 @@ $berandaUrl  = url(url_beranda_peran($peran));
           <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= $ikonFlash ?></span>
           <span><?= e($f['pesan']) ?></span>
         </div>
+=======
+    <div class="sidebar-bawah">
+      <div class="akun">
+        <strong><?= e($pengguna['nama']) ?></strong>
+        <small><?= e($pengguna['email']) ?></small>
+      </div>
+      <button type="button" class="btn btn-garis btn-penuh" id="btnKeluar">Keluar</button>
+    </div>
+  </aside>
+
+  <div class="konten">
+    <header class="topbar">
+      <button type="button" class="btn-menu" id="btnMenu" aria-label="Buka menu">&#9776;</button>
+      <h1><?= e($judulHalaman) ?></h1>
+    </header>
+
+    <main class="isi">
+      <?php foreach (ambil_flash() as $f): ?>
+        <div class="alert alert-<?= e($f['tipe']) ?>"><?= e($f['pesan']) ?></div>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
       <?php endforeach; ?>

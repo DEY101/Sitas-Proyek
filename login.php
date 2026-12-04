@@ -49,6 +49,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Masuk | <?= e(APP_NAME) ?></title>
+<<<<<<< HEAD
   <script>
     (function () {
       try {
@@ -162,5 +163,47 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     </section>
   </main>
   <script src="<?= e(url('assets/js/app.js')) ?>"></script>
+=======
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+</head>
+<body class="halaman-tamu">
+  <div class="kotak-tamu">
+    <div class="brand brand-besar">
+      <span class="brand-logo">S</span>
+      <div><strong><?= e(APP_NAME) ?></strong><small><?= e(APP_FULL_NAME) ?></small></div>
+    </div>
+
+    <h2>Masuk ke akun</h2>
+
+    <?php if ($galat): ?>
+      <div class="alert alert-galat"><?= e($galat) ?></div>
+    <?php endif; ?>
+
+    <form method="post" novalidate>
+      <?= csrf_field() ?>
+      <label for="email">Email</label>
+      <input type="email" id="email" name="email" value="<?= e($email) ?>" autocomplete="username" autofocus>
+
+      <label for="password">Kata sandi</label>
+      <input type="password" id="password" name="password" autocomplete="current-password">
+
+      <button type="submit" class="btn btn-utama btn-penuh">Masuk</button>
+    </form>
+
+    <?php if (APP_DEBUG): ?>
+      <div class="demo-akun">
+        <strong>Akun demo</strong> (kata sandi semua: <code>sitas123</code>)
+        <ul>
+          <li>Mahasiswa: <code>aisyah@sitas.test</code></li>
+          <li>Dosen: <code>siti@sitas.test</code></li>
+          <li>Admin: <code>admin@sitas.test</code></li>
+          <li>Dosen + Admin: <code>kaprodi@sitas.test</code></li>
+        </ul>
+      </div>
+    <?php endif; ?>
+  </div>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 </body>
 </html>

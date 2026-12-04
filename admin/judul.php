@@ -160,7 +160,11 @@ require __DIR__ . '/../includes/header.php';
                 <strong><?= e($j['judul']) ?></strong><br>
                 <small class="redup"><?= e($j['bidang_minat'] ?: '-') ?></small>
                 <?php if ($j['proposal_path']): ?>
+<<<<<<< HEAD
                   <br><a class="btn btn-garis btn-sm" style="margin-top:6px;" href="<?= e(url_berkas($j['proposal_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat proposal</span></a>
+=======
+                  <br><a href="<?= e(url($j['proposal_path'])) ?>" target="_blank" rel="noopener">Lihat proposal</a>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
                 <?php endif; ?>
               </td>
               <td><?= lencana(number_format((float) $j['kemiripan'], 1) . '%', (float) $j['kemiripan'] >= AMBANG_KEMIRIPAN ? 'merah' : 'hijau') ?></td>

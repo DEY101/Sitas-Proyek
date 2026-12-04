@@ -59,7 +59,11 @@ require __DIR__ . '/../includes/header.php';
               <td><?= e($r['nama_mahasiswa']) ?></td>
               <td><?= e($r['judul']) ?></td>
               <td><?= lencana(str_replace('_', ' ', $r['revisi_status']), $r['revisi_status'] === 'disetujui' ? 'hijau' : 'kuning') ?></td>
+<<<<<<< HEAD
               <td><?php if ($r['revisi_path']): ?><a class="btn btn-garis btn-sm" href="<?= e(url_berkas($r['revisi_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat revisi</span></a><?php else: ?><span class="redup">Belum diunggah</span><?php endif; ?></td>
+=======
+              <td><?php if ($r['revisi_path']): ?><a href="<?= e(url($r['revisi_path'])) ?>" target="_blank" rel="noopener">Lihat revisi</a><?php else: ?><span class="redup">Belum diunggah</span><?php endif; ?></td>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
               <td>
                 <?php if ($r['revisi_path'] && $r['revisi_status'] !== 'disetujui'): ?>
                   <form method="post" class="aksi-baris">

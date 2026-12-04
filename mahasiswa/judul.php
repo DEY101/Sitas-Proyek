@@ -94,7 +94,11 @@ require __DIR__ . '/../includes/header.php';
         <dt>Pembimbing</dt><dd><?= e($judul['nama_pembimbing'] ?? 'Belum ditetapkan') ?></dd>
         <dt>Diajukan</dt><dd><?= e(tanggal_id($judul['diajukan_at'], true)) ?></dd>
         <?php if ($judul['proposal_path']): ?>
+<<<<<<< HEAD
           <dt>Proposal</dt><dd><a class="btn btn-garis btn-sm" href="<?= e(url_berkas($judul['proposal_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat PDF</span></a></dd>
+=======
+          <dt>Proposal</dt><dd><a href="<?= e(url($judul['proposal_path'])) ?>" target="_blank" rel="noopener">Lihat PDF</a></dd>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
         <?php endif; ?>
       </dl>
       <?php if ($judul['status'] === 'ditolak' && $judul['alasan_penolakan']): ?>

@@ -17,12 +17,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     flash('galat', 'Peran tidak valid.');
     redirect('pilih-peran.php');
 }
+<<<<<<< HEAD
 
 $ikonPeran = [
     'mahasiswa' => ['school', 'Kelola judul, logbook bimbingan, unggah bab, dan jadwal sidang.'],
     'dosen'     => ['supervisor_account', 'Validasi logbook, tinjau draf bab, dan nilai sidang mahasiswa.'],
     'admin'     => ['admin_panel_settings', 'Verifikasi judul, kelengkapan berkas, jadwal penguji, dan surat SK.'],
 ];
+=======
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -30,6 +33,7 @@ $ikonPeran = [
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pilih Peran | <?= e(APP_NAME) ?></title>
+<<<<<<< HEAD
   <script>
     (function () {
       try {
@@ -112,5 +116,34 @@ $ikonPeran = [
     </section>
   </main>
   <script src="<?= e(url('assets/js/app.js')) ?>"></script>
+=======
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
+</head>
+<body class="halaman-tamu">
+  <div class="kotak-tamu">
+    <div class="brand brand-besar">
+      <span class="brand-logo">S</span>
+      <div><strong><?= e(APP_NAME) ?></strong><small>Halo, <?= e(pengguna_login()['nama']) ?></small></div>
+    </div>
+
+    <h2>Masuk sebagai</h2>
+    <p class="redup">Akun Anda memiliki lebih dari satu peran. Pilih peran yang ingin dipakai sekarang.</p>
+
+    <?php foreach (ambil_flash() as $f): ?>
+      <div class="alert alert-<?= e($f['tipe']) ?>"><?= e($f['pesan']) ?></div>
+    <?php endforeach; ?>
+
+    <form method="post" class="daftar-peran">
+      <?= csrf_field() ?>
+      <?php foreach ($punyaPeran as $p): ?>
+        <button type="submit" name="peran" value="<?= e($p) ?>" class="btn btn-garis btn-penuh btn-peran">
+          <?= e(NAMA_PERAN[$p]) ?>
+        </button>
+      <?php endforeach; ?>
+    </form>
+  </div>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 </body>
 </html>

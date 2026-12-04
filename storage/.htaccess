@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 Options -Indexes
 
 <IfModule mod_rewrite.c>
@@ -10,3 +11,6 @@ Options -Indexes
 <IfModule !mod_rewrite.c>
   Require all denied
 </IfModule>
+=======
+Require all denied
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
