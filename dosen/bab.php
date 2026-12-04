@@ -59,7 +59,11 @@ require __DIR__ . '/../includes/header.php';
           <?php foreach ($dokumen as $d): ?>
             <tr>
               <td><strong><?= e($d['nama_mahasiswa']) ?></strong><br><small class="redup"><?= e($d['judul']) ?></small></td>
+<<<<<<< HEAD
+              <td>Bab <?= (int) $d['bab'] ?> - Versi <?= (int) $d['versi'] ?><br><a class="btn btn-garis btn-sm" style="margin-top:6px;" href="<?= e(url_berkas($d['file_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat PDF</span></a></td>
+=======
               <td>Bab <?= (int) $d['bab'] ?> - Versi <?= (int) $d['versi'] ?><br><a href="<?= e(url($d['file_path'])) ?>" target="_blank" rel="noopener">Lihat PDF</a></td>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
               <td><?= lencana(str_replace('_', ' ', $d['status']), $d['status'] === 'disetujui' ? 'hijau' : ($d['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
               <td>
                 <?php if ($d['status'] === 'menunggu_dosen'): ?>

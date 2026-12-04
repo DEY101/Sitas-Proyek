@@ -62,7 +62,11 @@ require __DIR__ . '/../includes/header.php';
               <td><?= e(tanggal_id($n['created_at'], true)) ?></td>
               <td><?= lencana(str_replace('_', ' ', $n['status']), $n['status'] === 'diarsipkan' ? 'hijau' : 'kuning') ?><br><small><?= e($n['akses'] ?: 'Belum ditetapkan') ?></small></td>
               <td>
+<<<<<<< HEAD
+                <a class="btn btn-garis" href="<?= e(url_berkas($n['file_path'])) ?>" target="_blank" rel="noopener">Lihat PDF</a>
+=======
                 <a class="btn btn-garis" href="<?= e(url($n['file_path'])) ?>" target="_blank" rel="noopener">Lihat PDF</a>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
                 <?php if ($n['status'] === 'terkirim_admin'): ?>
                   <form method="post" class="aksi-baris" style="margin-top:8px">
                     <?= csrf_field() ?>

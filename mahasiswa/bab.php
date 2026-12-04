@@ -108,7 +108,16 @@ require __DIR__ . '/../includes/header.php';
                   <td>Bab <?= (int) $d['bab'] ?></td>
                   <td>Versi <?= (int) $d['versi'] ?></td>
                   <td><?= lencana(str_replace('_', ' ', $d['status']), $d['status'] === 'disetujui' ? 'hijau' : ($d['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
+<<<<<<< HEAD
+                  <td>
+                    <a class="btn btn-garis btn-sm" href="<?= e(url_berkas($d['file_path'])) ?>" target="_blank" rel="noopener">
+                      <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span>
+                      <span>Lihat PDF</span>
+                    </a>
+                  </td>
+=======
                   <td><a href="<?= e(url($d['file_path'])) ?>" target="_blank" rel="noopener">Lihat</a></td>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
                 </tr>
               <?php endforeach; ?>
             </tbody>

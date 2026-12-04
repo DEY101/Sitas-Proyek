@@ -13,6 +13,15 @@ function url(string $path = ''): string
     return BASE_URL . '/' . ltrim($path, '/');
 }
 
+<<<<<<< HEAD
+// Buat URL aman untuk melihat berkas di folder storage/ melalui berkas.php
+function url_berkas(string $path): string
+{
+    return url('berkas.php?file=' . rawurlencode(ltrim($path, '/')));
+}
+
+=======
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 function redirect(string $path): void
 {
     header('Location: ' . url($path));
@@ -89,12 +98,60 @@ function tanggal_id(?string $tanggal, bool $denganJam = false): string
     return $denganJam ? $hasil . ', ' . date('H:i', $t) : $hasil;
 }
 
+<<<<<<< HEAD
+function inisial_nama(string $nama): string
+{
+    $bagian = preg_split('/\s+/', trim($nama)) ?: [];
+    $inisial = '';
+    foreach ($bagian as $b) {
+        if ($b !== '' && mb_strlen($inisial) < 2) {
+            $inisial .= mb_strtoupper(mb_substr($b, 0, 1));
+        }
+    }
+    return $inisial !== '' ? $inisial : 'U';
+}
+
+function sapaan_waktu(): string
+{
+    $jam = (int) date('G');
+    if ($jam < 11) {
+        return 'Selamat Pagi';
+    }
+    if ($jam < 15) {
+        return 'Selamat Siang';
+    }
+    if ($jam < 18) {
+        return 'Selamat Sore';
+    }
+    return 'Selamat Malam';
+}
+
+function kartu_statistik(string $label, $nilai, string $keterangan = '', string $ikon = '', string $varian = ''): string
+{
+    $kelasKartu = 'kartu stat';
+    if ($varian === 'primary') {
+        $kelasKartu .= ' kartu-hero-primary';
+    } elseif ($varian === 'secondary') {
+        $kelasKartu .= ' kartu-hero-secondary';
+    }
+
+    $ikonHtml = $ikon !== ''
+        ? '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px; opacity:.85;">' . e($ikon) . '</span>'
+        : '';
+
+    return '<article class="' . $kelasKartu . '">'
+         . '<div class="stat-top"><span class="stat-label">' . e($label) . '</span>' . $ikonHtml . '</div>'
+         . '<div class="stat-nilai">' . e($nilai) . '</div>'
+         . ($keterangan !== '' ? '<div class="stat-ket">' . e($keterangan) . '</div>' : '')
+         . '</article>';
+=======
 function kartu_statistik(string $label, $nilai, string $keterangan = ''): string
 {
     return '<div class="kartu stat"><div class="stat-label">' . e($label) . '</div>'
          . '<div class="stat-nilai">' . e($nilai) . '</div>'
          . ($keterangan !== '' ? '<div class="stat-ket">' . e($keterangan) . '</div>' : '')
          . '</div>';
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
 }
 
 function lencana(string $teks, string $warna = 'abu'): string

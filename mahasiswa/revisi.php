@@ -118,7 +118,11 @@ require __DIR__ . '/../includes/header.php';
         <dt>Akses</dt><dd><?= e($naskah['akses'] ?: 'Belum ditetapkan') ?></dd>
         <dt>Dikirim</dt><dd><?= e(tanggal_id($naskah['created_at'], true)) ?></dd>
       </dl>
+<<<<<<< HEAD
+      <a class="btn btn-garis" href="<?= e(url_berkas($naskah['file_path'])) ?>" target="_blank" rel="noopener">Lihat naskah</a>
+=======
       <a class="btn btn-garis" href="<?= e(url($naskah['file_path'])) ?>" target="_blank" rel="noopener">Lihat naskah</a>
+>>>>>>> 9e6675cd17ed03506f21ff148a023cb43b12011b
     <?php elseif ($sidang && $sidang['revisi_status'] === 'disetujui'): ?>
       <form method="post" enctype="multipart/form-data">
         <?= csrf_field() ?>
