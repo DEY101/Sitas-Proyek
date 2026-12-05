@@ -18,14 +18,27 @@ $st->execute($params);
 $log = $st->fetchAll();
 
 $judulHalaman = 'Audit Log';
+$subjudulHalaman = 'Catatan jejak aktivitas sistem (NFR-06 & FR-30) hingga 300 entri terbaru.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <section class="kartu">
-  <div class="toolbar"><h2 class="judul-kartu">Riwayat aktivitas</h2><form method="get" class="filter-inline"><label for="aksi">Cari aksi</label><input id="aksi" type="text" name="aksi" value="<?= e($aksiFilter) ?>"><button class="btn btn-garis">Cari</button></form></div>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Riwayat aktivitas</h2>
+      <span class="lencana lencana-biru tabular-nums"><?= count($log) ?> Entri</span>
+    </div>
+    <form method="get" class="filter-inline">
+      <div class="table-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input id="aksi" type="search" name="aksi" value="<?= e($aksiFilter) ?>" placeholder="Filter kode aksi...">
+      </div>
+      <button class="btn btn-garis btn-sm">Cari</button>
+    </form>
+  </div>
   <?php if ($log): ?>
     <div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Waktu</th><th>Pelaku</th><th>Aksi</th><th>Keterangan</th></tr></thead><tbody>
-      <?php foreach ($log as $a): ?><tr><td><?= e(tanggal_id($a['waktu'], true)) ?></td><td><?= e($a['nama'] ?: 'Sistem') ?></td><td><?= lencana($a['aksi'], 'biru') ?></td><td><?= e($a['keterangan'] ?: '-') ?></td></tr><?php endforeach; ?>
+      <?php foreach ($log as $a): ?><tr><td class="mono tabular-nums" style="white-space:nowrap;"><?= e(tanggal_id($a['waktu'], true)) ?></td><td><strong><?= e($a['nama'] ?: 'Sistem') ?></strong></td><td><?= lencana($a['aksi'], 'biru') ?></td><td class="redup"><?= e($a['keterangan'] ?: '-') ?></td></tr><?php endforeach; ?>
     </tbody></table></div>
   <?php else: ?><p class="redup">Belum ada audit log yang cocok.</p><?php endif; ?>
 </section>

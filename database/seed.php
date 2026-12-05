@@ -7,8 +7,7 @@
 // Hanya boleh dijalankan dari komputer sendiri (localhost).
 // Setelah demo siap, sebaiknya hapus file ini.
 // ============================================================
-require_once __DIR__ . '/../config/config.php';
-require_once __DIR__ . '/../config/database.php';
+
 
 $alamat = $_SERVER['REMOTE_ADDR'] ?? 'cli';
 if (!in_array($alamat, ['127.0.0.1', '::1', 'cli'], true)) {
@@ -45,6 +44,8 @@ try {
     foreach (['Template Pengajuan Judul', 'Template Logbook', 'Template Formulir Sidang', 'Template Revisi'] as $t) {
         $pdo->prepare('INSERT INTO master_template (nama) VALUES (?)')->execute([$t]);
     }
+    require_once __DIR__ . '/../includes/template-helper.php';
+    pastikan_file_template($pdo);
 
     // ---------- Pengguna ----------
     $buatUser = function (string $nama, string $email, ?string $id, array $peran) use ($pdo, $hash): int {
@@ -57,7 +58,7 @@ try {
         return $uid;
     };
 
-    $admin   = $buatUser('Admin Program Studi',      'admin@sitas.test',   null,          ['admin']);
+    $admin   = $buatUser('Admin Program Studi',      'admin@sitas.test',   '199001012015', ['admin']);
     $dosen1  = $buatUser('Dr. Siti Rahma, M.Kom.',   'siti@sitas.test',    '198501012010', ['dosen']);
     $dosen2  = $buatUser('Budi Santoso, M.Si.',      'budi@sitas.test',    '198703152012', ['dosen']);
     $kaprodi = $buatUser('Dr. Andi Wijaya, M.T.',    'kaprodi@sitas.test', '197905202005', ['dosen', 'admin']);

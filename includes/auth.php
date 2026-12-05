@@ -17,7 +17,28 @@ const NAMA_PERAN = [
 
 function pengguna_login(): ?array
 {
-    return $_SESSION['user'] ?? null;
+    if (empty($_SESSION['user'])) {
+        return null;
+    }
+    static $disegarkan = false;
+    $perluMuat = !array_key_exists('nim_nidn', $_SESSION['user'])
+        || !array_key_exists('foto_path', $_SESSION['user'])
+        || (!$disegarkan && empty($_SESSION['user']['nim_nidn']));
+    if ($perluMuat && !empty($_SESSION['user']['id'])) {
+        $disegarkan = true;
+        try {
+            $st = db()->prepare('SELECT u.nim_nidn, p.foto_path FROM users u LEFT JOIN user_profiles p ON p.user_id = u.id WHERE u.id = ? LIMIT 1');
+            $st->execute([(int) $_SESSION['user']['id']]);
+            $row = $st->fetch();
+        } catch (Throwable $e) {
+            $st = db()->prepare('SELECT nim_nidn FROM users WHERE id = ? LIMIT 1');
+            $st->execute([(int) $_SESSION['user']['id']]);
+            $row = $st->fetch();
+        }
+        $_SESSION['user']['nim_nidn']  = $row ? ($row['nim_nidn'] ?? null) : null;
+        $_SESSION['user']['foto_path'] = $row ? ($row['foto_path'] ?? null) : null;
+    }
+    return $_SESSION['user'];
 }
 
 function peran_aktif(): ?string
@@ -34,10 +55,21 @@ function daftar_peran(): array
 function proses_login(array $user, array $peran): void
 {
     session_regenerate_id(true); // cegah session fixation
+    $fotoPath = null;
+    try {
+        $stFoto = db()->prepare('SELECT foto_path FROM user_profiles WHERE user_id = ? LIMIT 1');
+        $stFoto->execute([(int) $user['id']]);
+        $fotoPath = $stFoto->fetchColumn() ?: null;
+    } catch (Throwable $e) {
+        $fotoPath = null;
+    }
+
     $_SESSION['user'] = [
-        'id'    => (int) $user['id'],
-        'nama'  => $user['nama'],
-        'email' => $user['email'],
+        'id'        => (int) $user['id'],
+        'nama'      => $user['nama'],
+        'email'     => $user['email'],
+        'nim_nidn'  => $user['nim_nidn'] ?? null,
+        'foto_path' => $fotoPath,
     ];
     $_SESSION['peran'] = $peran;
     // Kalau hanya punya satu peran, langsung aktif. Kalau lebih, harus memilih (FR-02).

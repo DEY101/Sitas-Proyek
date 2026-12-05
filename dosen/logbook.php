@@ -48,12 +48,32 @@ $st = $pdo->prepare("SELECT l.*, j.judul, u.nama AS nama_mahasiswa
 $st->execute([$uid]);
 $daftar = $st->fetchAll();
 
+$menungguLog = count(array_filter($daftar, fn($l) => $l['status'] === 'menunggu_dosen'));
+$validLog    = count(array_filter($daftar, fn($l) => $l['status'] === 'tervalidasi'));
+$revisiLog   = count(array_filter($daftar, fn($l) => $l['status'] === 'perlu_revisi'));
+
 $judulHalaman = 'Validasi Logbook';
+$subjudulHalaman = 'Periksa catatan bimbingan yang dikirim mahasiswa lalu berikan validasi atau catatan revisi.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik('Menunggu Validasi', $menungguLog, 'Perlu ditindaklanjuti', 'pending_actions', $menungguLog > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Tervalidasi', $validLog, 'Sesi bimbingan disahkan', 'fact_check') ?>
+  <?= kartu_statistik('Perlu Revisi', $revisiLog, 'Dikembalikan ke mahasiswa', 'edit_note') ?>
+</section>
+
 <section class="kartu">
-  <h2 class="judul-kartu">Catatan bimbingan mahasiswa</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Catatan bimbingan mahasiswa</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Catatan</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau topik...">
+    </div>
+  </div>
   <?php if ($daftar): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
@@ -62,12 +82,12 @@ require __DIR__ . '/../includes/header.php';
           <?php foreach ($daftar as $l): ?>
             <tr>
               <td><strong><?= e($l['nama_mahasiswa']) ?></strong><br><small class="redup"><?= e($l['judul']) ?></small></td>
-              <td><strong><?= e($l['topik']) ?></strong><br><?= e(tanggal_id($l['tanggal'])) ?><br><small class="redup"><?= e($l['uraian']) ?></small></td>
-              <td><?= lencana(str_replace('_', ' ', $l['status']), $l['status'] === 'tervalidasi' ? 'hijau' : ($l['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
+              <td><strong><?= e($l['topik']) ?></strong><br><small class="tabular-nums"><?= e(tanggal_id($l['tanggal'])) ?></small><br><small class="redup"><?= e($l['uraian']) ?></small></td>
+              <td><?= lencana(ucfirst(str_replace('_', ' ', $l['status'])), $l['status'] === 'tervalidasi' ? 'hijau' : ($l['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
               <td>
                 <?php if ($l['status'] === 'menunggu_dosen'): ?>
                   <details class="aksi-verifikasi">
-                    <summary class="btn btn-garis">Proses</summary>
+                    <summary class="btn btn-garis btn-sm">Proses</summary>
                     <div class="panel-verifikasi">
                       <form method="post">
                         <?= csrf_field() ?>
@@ -75,7 +95,7 @@ require __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="status" value="tervalidasi">
                         <label for="catatan-ok-<?= (int) $l['id'] ?>">Catatan (opsional)</label>
                         <textarea id="catatan-ok-<?= (int) $l['id'] ?>" name="catatan"></textarea>
-                        <button type="submit" class="btn btn-utama">Validasi</button>
+                        <button type="submit" class="btn btn-utama btn-sm">Validasi</button>
                       </form>
                       <form method="post">
                         <?= csrf_field() ?>
@@ -83,7 +103,7 @@ require __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="status" value="perlu_revisi">
                         <label for="catatan-revisi-<?= (int) $l['id'] ?>">Catatan revisi</label>
                         <textarea id="catatan-revisi-<?= (int) $l['id'] ?>" name="catatan" required></textarea>
-                        <button type="submit" class="btn btn-bahaya">Minta revisi</button>
+                        <button type="submit" class="btn btn-bahaya btn-sm">Minta revisi</button>
                       </form>
                     </div>
                   </details>

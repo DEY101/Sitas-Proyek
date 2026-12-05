@@ -71,19 +71,43 @@ if ($judul) {
     $dokumen = $st->fetchAll();
 }
 
+$babTerakhir = [];
+foreach ($dokumen as $d) {
+    if (!isset($babTerakhir[$d['bab']])) {
+        $babTerakhir[$d['bab']] = $d;
+    }
+}
+
 $judulHalaman = 'Dokumen Bab';
+$subjudulHalaman = 'Unggah draf dokumen Bab 1 sampai Bab 5 dalam format PDF untuk ditinjau dan disetujui dosen pembimbing.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <?php if (!$judul): ?>
-  <section class="kartu"><p class="redup">Unggah dokumen Bab tersedia setelah judul disetujui.</p></section>
+  <section class="kartu">
+    <div class="alert alert-info">
+      <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">info</span>
+      <span>Unggah dokumen Bab tersedia setelah judul skripsi disetujui oleh Admin.</span>
+    </div>
+  </section>
 <?php else: ?>
+  <section class="grid-stat">
+    <?php for ($i = 1; $i <= 5; $i++):
+        $bInfo = $babTerakhir[$i] ?? null;
+        $bStatus = $bInfo['status'] ?? null;
+        $nilaiBab = $bInfo ? 'v' . (int) $bInfo['versi'] : 'Kosong';
+        $ketBab = $bStatus ? ucfirst(str_replace('_', ' ', $bStatus)) : 'Belum diunggah';
+    ?>
+      <?= kartu_statistik('Bab ' . $i, $nilaiBab, $ketBab, 'description', $bStatus === 'disetujui' ? 'secondary' : '') ?>
+    <?php endfor; ?>
+  </section>
+
   <div class="dua-kolom">
     <section class="kartu">
       <h2 class="judul-kartu">Unggah dokumen Bab</h2>
       <form method="post" enctype="multipart/form-data">
         <?= csrf_field() ?>
-        <label for="bab">Bab</label>
+        <label for="bab" style="margin-top:0;">Pilih Bab</label>
         <select id="bab" name="bab" required>
           <option value="">Pilih Bab</option>
           <?php for ($i = 1; $i <= 5; $i++): ?>
@@ -92,12 +116,24 @@ require __DIR__ . '/../includes/header.php';
         </select>
         <label for="dokumen">File PDF (maksimal 5 MB)</label>
         <input type="file" id="dokumen" name="dokumen" accept="application/pdf" required>
-        <button type="submit" class="btn btn-utama btn-penuh">Unggah dokumen</button>
+        <button type="submit" class="btn btn-utama btn-penuh">
+          <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+          <span>Unggah Dokumen Bab</span>
+        </button>
       </form>
     </section>
 
     <section class="kartu">
-      <h2 class="judul-kartu">Versi dokumen</h2>
+      <div class="toolbar">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h2 class="judul-kartu">Versi dokumen</h2>
+          <span class="lencana lencana-abu tabular-nums"><?= count($dokumen) ?> Berkas</span>
+        </div>
+        <div class="table-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" data-table-search="" placeholder="Cari bab atau status...">
+        </div>
+      </div>
       <?php if ($dokumen): ?>
         <div class="tabel-bungkus">
           <table class="tabel">
@@ -105,9 +141,9 @@ require __DIR__ . '/../includes/header.php';
             <tbody>
               <?php foreach ($dokumen as $d): ?>
                 <tr>
-                  <td>Bab <?= (int) $d['bab'] ?></td>
-                  <td>Versi <?= (int) $d['versi'] ?></td>
-                  <td><?= lencana(str_replace('_', ' ', $d['status']), $d['status'] === 'disetujui' ? 'hijau' : ($d['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
+                  <td><strong>Bab <?= (int) $d['bab'] ?></strong></td>
+                  <td class="mono tabular-nums">v<?= (int) $d['versi'] ?></td>
+                  <td><?= lencana(ucfirst(str_replace('_', ' ', $d['status'])), $d['status'] === 'disetujui' ? 'hijau' : ($d['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
                   <td>
                     <a class="btn btn-garis btn-sm" href="<?= e(url_berkas($d['file_path'])) ?>" target="_blank" rel="noopener">
                       <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span>
@@ -120,7 +156,7 @@ require __DIR__ . '/../includes/header.php';
           </table>
         </div>
       <?php else: ?>
-        <p class="redup">Belum ada dokumen Bab.</p>
+        <p class="redup">Belum ada dokumen Bab yang diunggah.</p>
       <?php endif; ?>
     </section>
   </div>

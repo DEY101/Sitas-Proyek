@@ -43,7 +43,13 @@ require __DIR__ . '/../includes/header.php';
         <h2 class="judul-kartu">Aktivitas Terbaru (Audit Log)</h2>
         <span class="lencana lencana-biru">Real-time</span>
       </div>
-      <a href="<?= e(url('admin/audit-log.php')) ?>" class="btn btn-garis btn-sm">Semua Log</a>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div class="table-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" data-table-search="" placeholder="Cari aktivitas...">
+        </div>
+        <a href="<?= e(url('admin/audit-log.php')) ?>" class="btn btn-garis btn-sm">Semua Log</a>
+      </div>
     </div>
 
     <?php if ($aktivitas): ?>

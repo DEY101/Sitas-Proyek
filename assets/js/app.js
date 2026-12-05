@@ -34,6 +34,7 @@
   if (btnNotif && notifPopover) {
     btnNotif.addEventListener('click', function (e) {
       e.stopPropagation();
+      if (userPopover) userPopover.classList.remove('terbuka');
       notifPopover.classList.toggle('terbuka');
     });
     document.addEventListener('click', function (e) {
@@ -43,19 +44,28 @@
     });
   }
 
-  // Auto-geser menu pill horizontal saat hover/fokus/klik/load
-  var pillWrap = document.getElementById('pillNavWrap');
+  // Popover menu profil pengguna
+  var btnUserMenu = document.getElementById('btnUserMenu');
+  var userPopover = document.getElementById('userPopover');
+  if (btnUserMenu && userPopover) {
+    btnUserMenu.addEventListener('click', function (e) {
+      e.stopPropagation();
+      if (notifPopover) notifPopover.classList.remove('terbuka');
+      var open = userPopover.classList.toggle('terbuka');
+      btnUserMenu.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+    document.addEventListener('click', function (e) {
+      if (!userPopover.contains(e.target) && !btnUserMenu.contains(e.target)) {
+        userPopover.classList.remove('terbuka');
+        btnUserMenu.setAttribute('aria-expanded', 'false');
+      }
+    });
+  }
+
+  // Auto-geser menu pill horizontal saat hover/fokus/klik/load (tanpa tombol panah)
   var pillTabs = document.getElementById('pillTabs');
-  var pillPrev = document.getElementById('pillScrollPrev');
-  var pillNext = document.getElementById('pillScrollNext');
 
-  if (pillWrap && pillTabs) {
-    function updatePillOverflow() {
-      var maxScroll = pillTabs.scrollWidth - pillTabs.clientWidth;
-      pillWrap.classList.toggle('can-scroll-left', pillTabs.scrollLeft > 6);
-      pillWrap.classList.toggle('can-scroll-right', maxScroll - pillTabs.scrollLeft > 6);
-    }
-
+  if (pillTabs) {
     function scrollTabIntoView(el, instant) {
       if (!el) return;
       var targetLeft = el.offsetLeft - (pillTabs.clientWidth - el.offsetWidth) / 2;
@@ -76,13 +86,12 @@
       var rightEdge = leftEdge + pillTabs.clientWidth;
       var elLeft = el.offsetLeft;
       var elRight = elLeft + el.offsetWidth;
-      var pad = 28;
+      var pad = 20;
       if (elLeft - pad < leftEdge || elRight + pad > rightEdge) {
         scrollTabIntoView(el, false);
       }
     }
 
-    // Pulihkan posisi scroll sebelumnya lalu geser halus ke tab aktif
     var activeTab = pillTabs.querySelector('.pill-tab.aktif');
     var savedScroll = null;
     try {
@@ -97,7 +106,6 @@
       pillTabs.style.scrollBehavior = prevBehavior;
       requestAnimationFrame(function () {
         if (activeTab) scrollTabIntoView(activeTab, false);
-        updatePillOverflow();
       });
     } else if (activeTab) {
       scrollTabIntoView(activeTab, true);
@@ -118,38 +126,28 @@
       });
     });
 
-    if (pillPrev) {
-      pillPrev.addEventListener('click', function () {
-        pillTabs.scrollBy({ left: -220, behavior: 'smooth' });
-      });
-    }
-    if (pillNext) {
-      pillNext.addEventListener('click', function () {
-        pillTabs.scrollBy({ left: 220, behavior: 'smooth' });
-      });
-    }
-
     pillTabs.addEventListener('wheel', function (e) {
       if (pillTabs.scrollWidth > pillTabs.clientWidth && Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
         e.preventDefault();
         pillTabs.scrollLeft += e.deltaY;
       }
     }, { passive: false });
-
-    pillTabs.addEventListener('scroll', updatePillOverflow, { passive: true });
-    window.addEventListener('resize', updatePillOverflow);
-    updatePillOverflow();
   }
 
-  // Pencarian cepat pada tabel di halaman aktif (topbar & logbook search)
-  function filterTables(query) {
+  // Pencarian cepat pada tabel di halaman aktif (topbar, logbook, & inline table search)
+  function filterTables(query, targetSelector) {
     var q = (query || '').trim().toLowerCase();
-    document.querySelectorAll('table.tabel tbody tr').forEach(function (row) {
-      if (!q) {
-        row.style.display = '';
-      } else {
-        row.style.display = row.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
-      }
+    var tables = targetSelector
+      ? document.querySelectorAll(targetSelector)
+      : document.querySelectorAll('table.tabel');
+    tables.forEach(function (tbl) {
+      tbl.querySelectorAll('tbody tr').forEach(function (row) {
+        if (!q) {
+          row.style.display = '';
+        } else {
+          row.style.display = row.textContent.toLowerCase().indexOf(q) !== -1 ? '' : 'none';
+        }
+      });
     });
   }
 
@@ -172,6 +170,12 @@
       filterTables(logbookSearch.value);
     });
   }
+
+  document.querySelectorAll('[data-table-search]').forEach(function (input) {
+    input.addEventListener('input', function () {
+      filterTables(input.value, input.getAttribute('data-table-search') || null);
+    });
+  });
 
   // Pengelola tema terang & gelap (FR-33)
   var mqDark = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
@@ -229,7 +233,7 @@
     });
   }
 
-  // Toggle tampil/sembunyikan kata sandi di halaman login
+  // Toggle tampil/sembunyikan kata sandi (login & pengaturan)
   var togglePw = document.getElementById('togglePw');
   var pwInput = document.getElementById('password');
   if (togglePw && pwInput) {
@@ -240,4 +244,16 @@
       if (icon) icon.textContent = isHidden ? 'visibility_off' : 'visibility';
     });
   }
+
+  document.querySelectorAll('[data-toggle-input]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var targetId = btn.getAttribute('data-toggle-input');
+      var inp = targetId ? document.getElementById(targetId) : null;
+      if (!inp) return;
+      var isHidden = inp.type === 'password';
+      inp.type = isHidden ? 'text' : 'password';
+      var icon = btn.querySelector('.material-symbols-outlined');
+      if (icon) icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+    });
+  });
 })();

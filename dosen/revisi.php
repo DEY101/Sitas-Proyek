@@ -43,12 +43,30 @@ $st = $pdo->prepare("SELECT s.*, j.judul, m.nama AS nama_mahasiswa
 $st->execute([$uid]);
 $daftar = $st->fetchAll();
 
+$revisiPerlu = count(array_filter($daftar, fn($r) => $r['revisi_status'] === 'perlu_diperiksa'));
+$revisiOk    = count(array_filter($daftar, fn($r) => $r['revisi_status'] === 'disetujui'));
+
 $judulHalaman = 'Revisi Pasca-Sidang';
+$subjudulHalaman = 'Periksa berkas perbaikan pasca-sidang yang diunggah mahasiswa dan berikan persetujuan akhir.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik('Perlu Diperiksa', $revisiPerlu, 'Berkas revisi menunggu review', 'edit_document', $revisiPerlu > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Revisi Disetujui', $revisiOk, 'Siap mengunggah naskah final', 'check_circle', 'secondary') ?>
+</section>
+
 <section class="kartu">
-  <h2 class="judul-kartu">Verifikasi revisi mahasiswa</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Verifikasi revisi mahasiswa</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Sidang</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau judul...">
+    </div>
+  </div>
   <?php if ($daftar): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
@@ -56,17 +74,17 @@ require __DIR__ . '/../includes/header.php';
         <tbody>
           <?php foreach ($daftar as $r): ?>
             <tr>
-              <td><?= e($r['nama_mahasiswa']) ?></td>
+              <td><strong><?= e($r['nama_mahasiswa']) ?></strong></td>
               <td><?= e($r['judul']) ?></td>
-              <td><?= lencana(str_replace('_', ' ', $r['revisi_status']), $r['revisi_status'] === 'disetujui' ? 'hijau' : 'kuning') ?></td>
+              <td><?= lencana(ucfirst(str_replace('_', ' ', $r['revisi_status'])), $r['revisi_status'] === 'disetujui' ? 'hijau' : 'kuning') ?></td>
               <td><?php if ($r['revisi_path']): ?><a class="btn btn-garis btn-sm" href="<?= e(url_berkas($r['revisi_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat revisi</span></a><?php else: ?><span class="redup">Belum diunggah</span><?php endif; ?></td>
               <td>
                 <?php if ($r['revisi_path'] && $r['revisi_status'] !== 'disetujui'): ?>
                   <form method="post" class="aksi-baris">
                     <?= csrf_field() ?>
                     <input type="hidden" name="sidang_id" value="<?= (int) $r['id'] ?>">
-                    <button type="submit" name="status" value="disetujui" class="btn btn-utama">Setujui</button>
-                    <button type="submit" name="status" value="perlu_diperiksa" class="btn btn-bahaya">Minta revisi ulang</button>
+                    <button type="submit" name="status" value="disetujui" class="btn btn-utama btn-sm">Setujui</button>
+                    <button type="submit" name="status" value="perlu_diperiksa" class="btn btn-bahaya btn-sm">Minta revisi ulang</button>
                   </form>
                 <?php else: ?>
                   <span class="redup"><?= $r['revisi_status'] === 'disetujui' ? 'Sudah disetujui' : '-' ?></span>

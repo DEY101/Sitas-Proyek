@@ -80,6 +80,7 @@ $users = $pdo->query("SELECT u.*, GROUP_CONCAT(r.role ORDER BY r.role SEPARATOR 
                       GROUP BY u.id ORDER BY u.nama")->fetchAll();
 
 $judulHalaman = 'Pengguna & Peran';
+$subjudulHalaman = 'Kelola akun pengguna, penugasan multi-peran, dan status aktivasi akses sistem.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
@@ -89,27 +90,39 @@ require __DIR__ . '/../includes/header.php';
     <form method="post">
       <?= csrf_field() ?>
       <input type="hidden" name="aksi" value="tambah">
-      <label>Nama</label><input type="text" name="nama" required maxlength="120">
-      <label>Email</label><input type="email" name="email" required maxlength="150">
-      <label>NIM/NIDN</label><input type="text" name="nim_nidn" maxlength="30">
-      <label>Password awal</label><input type="password" name="password" required minlength="6">
+      <label style="margin-top:0;">Nama</label><input type="text" name="nama" required maxlength="120" placeholder="Nama lengkap pengguna">
+      <label>Email</label><input type="email" name="email" required maxlength="150" placeholder="nama@sitas.test">
+      <label>NIM/NIDN</label><input type="text" name="nim_nidn" maxlength="30" placeholder="Opsional">
+      <label>Password awal</label><input type="password" name="password" required minlength="6" placeholder="Minimal 6 karakter">
       <label>Peran</label>
       <div class="checklist-berkas">
         <?php foreach (['mahasiswa' => 'Mahasiswa', 'dosen' => 'Dosen', 'admin' => 'Admin'] as $p => $label): ?>
           <label class="checklist-item"><input type="checkbox" name="peran[]" value="<?= e($p) ?>"> <?= e($label) ?></label>
         <?php endforeach; ?>
       </div>
-      <button type="submit" class="btn btn-utama btn-penuh">Tambah pengguna</button>
+      <button type="submit" class="btn btn-utama btn-penuh">
+        <span class="material-symbols-outlined" aria-hidden="true">person_add</span>
+        <span>Tambah Pengguna</span>
+      </button>
     </form>
   </section>
 
   <section class="kartu">
-    <h2 class="judul-kartu">Daftar pengguna</h2>
+    <div class="toolbar">
+      <div style="display:flex; align-items:center; gap:10px;">
+        <h2 class="judul-kartu">Daftar pengguna</h2>
+        <span class="lencana lencana-abu tabular-nums"><?= count($users) ?> Akun</span>
+      </div>
+      <div class="table-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" data-table-search="" placeholder="Cari nama atau email...">
+      </div>
+    </div>
     <div class="tabel-bungkus">
       <table class="tabel"><thead><tr><th>Nama</th><th>Email</th><th>Peran</th><th>Status</th></tr></thead><tbody>
       <?php foreach ($users as $u): $peran = $u['peran'] ? explode(',', $u['peran']) : []; ?>
         <tr>
-          <td><strong><?= e($u['nama']) ?></strong><br><small class="redup"><?= e($u['nim_nidn'] ?: '-') ?></small></td>
+          <td><strong><?= e($u['nama']) ?></strong><br><small class="mono redup"><?= e($u['nim_nidn'] ?: '-') ?></small></td>
           <td><?= e($u['email']) ?></td>
           <td>
             <form method="post" class="checklist-berkas">
@@ -117,11 +130,11 @@ require __DIR__ . '/../includes/header.php';
               <?php foreach (['mahasiswa', 'dosen', 'admin'] as $p): ?>
                 <label class="checklist-item"><input type="checkbox" name="peran[]" value="<?= e($p) ?>" <?= in_array($p, $peran, true) ? 'checked' : '' ?>> <?= ucfirst($p) ?></label>
               <?php endforeach; ?>
-              <button type="submit" class="btn btn-garis">Simpan peran</button>
+              <button type="submit" class="btn btn-garis btn-sm">Simpan peran</button>
             </form>
           </td>
           <td>
-            <form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="aktif"><input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>"><input type="hidden" name="aktif" value="<?= $u['aktif'] ? 0 : 1 ?>"><button type="submit" class="btn <?= $u['aktif'] ? 'btn-bahaya' : 'btn-utama' ?>"><?= $u['aktif'] ? 'Nonaktifkan' : 'Aktifkan' ?></button></form>
+            <form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="aktif"><input type="hidden" name="user_id" value="<?= (int) $u['id'] ?>"><input type="hidden" name="aktif" value="<?= $u['aktif'] ? 0 : 1 ?>"><button type="submit" class="btn btn-sm <?= $u['aktif'] ? 'btn-bahaya' : 'btn-utama' ?>"><?= $u['aktif'] ? 'Nonaktifkan' : 'Aktifkan' ?></button></form>
           </td>
         </tr>
       <?php endforeach; ?>

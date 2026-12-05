@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/template-helper.php';
 wajib_peran('admin');
 
 $pdo = db();
@@ -35,13 +36,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $st->execute([$surat['jenis'], $tahun]);
             $nomorUrut = (int) $st->fetchColumn() + 1;
 
-            $kodeJenis = [
-                'sk_pembimbing' => 'SK-PB',
-                'izin_penelitian' => 'IZN-PNL',
-                'keterangan_aktif' => 'SK-AKT',
-                'undangan_sidang' => 'UND-SDG',
-            ];
-            $nomor = $nomorUrut . '/' . ($kodeJenis[$surat['jenis']] ?? 'SURAT') . '/SITAS/' . $tahun;
+            $nomor = $nomorUrut . '/' . kode_dokumen_surat((string) $surat['jenis']) . '/SITAS/' . $tahun;
             $qrToken = bin2hex(random_bytes(24));
 
             $st = $pdo->prepare("UPDATE surat
@@ -71,9 +66,10 @@ if (!in_array($statusFilter, $statusValid, true)) {
     $statusFilter = 'menunggu';
 }
 
-$sql = 'SELECT s.*, u.nama AS nama_mahasiswa, u.nim_nidn, j.judul
+$sql = 'SELECT s.*, u.nama AS nama_mahasiswa, u.nim_nidn, j.judul, t.nama AS nama_template
         FROM surat s JOIN users u ON u.id = s.pemohon_id
-        LEFT JOIN judul_skripsi j ON j.id = s.judul_id';
+        LEFT JOIN judul_skripsi j ON j.id = s.judul_id
+        LEFT JOIN master_template t ON t.id = s.template_id';
 $params = [];
 if ($statusFilter !== 'semua') {
     $sql .= ' WHERE s.status = ?';
@@ -84,52 +80,56 @@ $st = $pdo->prepare($sql);
 $st->execute($params);
 $surat = $st->fetchAll();
 
-$namaJenis = [
-    'sk_pembimbing' => 'Surat Keterangan Pembimbing',
-    'izin_penelitian' => 'Surat Izin Penelitian',
-    'keterangan_aktif' => 'Surat Keterangan Aktif',
-    'undangan_sidang' => 'Surat Undangan Sidang',
-];
-
 $judulHalaman = 'Antrean Surat';
+$subjudulHalaman = 'Proses permohonan surat akademik dan terbitkan penomoran sekuensial otomatis (BR-12).';
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <section class="kartu">
   <div class="toolbar">
-    <h2 class="judul-kartu">Antrean pengajuan surat</h2>
-    <form method="get" class="filter-inline">
-      <label for="status-filter">Status</label>
-      <select id="status-filter" name="status" onchange="this.form.submit()">
-        <option value="menunggu" <?= $statusFilter === 'menunggu' ? 'selected' : '' ?>>Menunggu</option>
-        <option value="terbit" <?= $statusFilter === 'terbit' ? 'selected' : '' ?>>Terbit</option>
-        <option value="ditolak" <?= $statusFilter === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
-        <option value="semua" <?= $statusFilter === 'semua' ? 'selected' : '' ?>>Semua</option>
-      </select>
-    </form>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Antrean pengajuan surat</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($surat) ?> Surat</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <nav class="segmented-tabs" aria-label="Filter status surat">
+        <?php foreach (['menunggu' => 'Menunggu', 'terbit' => 'Terbit', 'ditolak' => 'Ditolak', 'semua' => 'Semua'] as $val => $lbl): ?>
+          <a href="<?= e(url('admin/surat.php?status=' . $val)) ?>" class="segmented-tab <?= $statusFilter === $val ? 'aktif' : '' ?>"><?= e($lbl) ?></a>
+        <?php endforeach; ?>
+      </nav>
+      <div class="table-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" data-table-search="" placeholder="Cari pemohon atau nomor...">
+      </div>
+    </div>
   </div>
 
   <?php if ($surat): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
-        <thead><tr><th>Pemohon</th><th>Surat</th><th>Keterangan</th><th>Status</th><th>Aksi</th></tr></thead>
+        <thead><tr><th>Pemohon</th><th>Surat</th><th>Keterangan</th><th>Status</th><th>Aksi / Nomor</th></tr></thead>
         <tbody>
           <?php foreach ($surat as $s): ?>
             <tr>
-              <td><strong><?= e($s['nama_mahasiswa']) ?></strong><br><small class="redup"><?= e($s['nim_nidn'] ?: '-') ?></small></td>
-              <td><?= e($namaJenis[$s['jenis']] ?? $s['jenis']) ?></td>
-              <td><?= e($s['judul'] ?: '-') ?><br><small><?= e(tanggal_id($s['created_at'], true)) ?></small></td>
-              <td><?= lencana(str_replace('_', ' ', $s['status']), $s['status'] === 'terbit' ? 'hijau' : ($s['status'] === 'ditolak' ? 'merah' : 'kuning')) ?></td>
+              <td><strong><?= e($s['nama_mahasiswa']) ?></strong><br><small class="mono redup"><?= e($s['nim_nidn'] ?: '-') ?></small></td>
+              <td>
+                <strong><?= e(label_dokumen_surat($s)) ?></strong>
+                <?php if (!empty($s['file_path'])): ?>
+                  <br><a class="btn btn-garis btn-sm" style="margin-top:6px;" href="<?= e(url_berkas($s['file_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat PDF</span></a>
+                <?php endif; ?>
+              </td>
+              <td><?= e($s['judul'] ?: '-') ?><br><small class="tabular-nums redup"><?= e(tanggal_id($s['created_at'], true)) ?></small></td>
+              <td><?= lencana(ucfirst(str_replace('_', ' ', $s['status'])), $s['status'] === 'terbit' ? 'hijau' : ($s['status'] === 'ditolak' ? 'merah' : 'kuning')) ?></td>
               <td>
                 <?php if ($s['status'] === 'menunggu'): ?>
                   <form method="post" class="aksi-baris">
                     <?= csrf_field() ?>
                     <input type="hidden" name="surat_id" value="<?= (int) $s['id'] ?>">
-                    <button type="submit" name="aksi" value="terbit" class="btn btn-utama">Terbitkan</button>
-                    <button type="submit" name="aksi" value="ditolak" class="btn btn-bahaya">Tolak</button>
+                    <button type="submit" name="aksi" value="terbit" class="btn btn-utama btn-sm">Terbitkan</button>
+                    <button type="submit" name="aksi" value="ditolak" class="btn btn-bahaya btn-sm">Tolak</button>
                   </form>
                 <?php else: ?>
-                  <strong><?= e($s['nomor'] ?: '-') ?></strong>
+                  <span class="mono"><?= e($s['nomor'] ?: '-') ?></span>
                 <?php endif; ?>
               </td>
             </tr>

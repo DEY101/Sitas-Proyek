@@ -20,6 +20,8 @@ $judul = $st->fetch();
 $tervalidasi = 0;
 $belumSelesai = 0;
 $sidang = null;
+$sidangAkhir = null;
+$naskahFinal = null;
 $logbookList = [];
 $babStatus = [];
 
@@ -47,6 +49,14 @@ if ($judul) {
     $st = $pdo->prepare('SELECT * FROM sidang WHERE judul_id = ? ORDER BY id DESC LIMIT 1');
     $st->execute([$judul['id']]);
     $sidang = $st->fetch();
+
+    $st = $pdo->prepare("SELECT * FROM sidang WHERE judul_id = ? AND jenis = 'akhir' ORDER BY id DESC LIMIT 1");
+    $st->execute([$judul['id']]);
+    $sidangAkhir = $st->fetch();
+
+    $st = $pdo->prepare('SELECT * FROM naskah_final WHERE judul_id = ? ORDER BY id DESC LIMIT 1');
+    $st->execute([$judul['id']]);
+    $naskahFinal = $st->fetch();
 }
 
 // Tentukan tahap aktif dari lima tahap utama (PRD bagian 6)
@@ -62,12 +72,28 @@ if ($judul && $judul['status'] === 'menunggu') {
     $langkah = 'Judul ditolak. Baca alasan penolakan lalu ajukan judul baru.';
 } elseif ($judul && $judul['status'] === 'disetujui') {
     $tahap = 2;
-    $langkah = $tervalidasi >= MIN_BIMBINGAN
-        ? 'Bimbingan Anda sudah cukup. Menunggu persetujuan pembimbing untuk maju sidang.'
-        : 'Catat bimbingan di logbook sampai ' . MIN_BIMBINGAN . ' bimbingan tervalidasi.';
-    if ($sidang) {
-        $tahap = ($sidang['jenis'] === 'akhir') ? 5 : (($sidang['status'] === 'dinilai') ? 4 : 3);
-        $langkah = 'Pantau status pendaftaran dan jadwal sidang Anda.';
+    if ($tervalidasi < MIN_BIMBINGAN) {
+        $langkah = 'Catat bimbingan di logbook sampai ' . MIN_BIMBINGAN . ' bimbingan tervalidasi.';
+    } elseif (!$sidang) {
+        $langkah = 'Bimbingan Anda sudah cukup. Silakan daftar sidang proposal.';
+    } elseif (!(int) $sidang['persetujuan_dosen']) {
+        $langkah = 'Menunggu persetujuan dosen pembimbing untuk maju sidang.';
+    } elseif ($naskahFinal && $naskahFinal['status'] === 'diarsipkan') {
+        $tahap = 6;
+        $langkah = 'Seluruh tahapan tugas akhir dan pengarsipan naskah final telah selesai.';
+    } elseif ($sidangAkhir) {
+        $tahap = 5;
+        $langkah = $sidangAkhir['status'] === 'dinilai'
+            ? 'Selesaikan revisi sidang akhir dan unggah naskah final.'
+            : 'Pantau jadwal dan pelaksanaan sidang akhir Anda.';
+    } elseif ($sidang['status'] === 'dinilai') {
+        $tahap = 4;
+        $langkah = $sidang['revisi_status'] === 'disetujui'
+            ? 'Revisi proposal disetujui. Lanjutkan penelitian dan penyusunan Bab 4–5.'
+            : 'Unggah revisi pasca-sidang proposal dan lanjutkan penelitian.';
+    } else {
+        $tahap = 3;
+        $langkah = 'Pantau verifikasi berkas, jadwal, dan pelaksanaan sidang proposal Anda.';
     }
 }
 
@@ -114,7 +140,7 @@ require __DIR__ . '/../includes/header.php';
   <div class="stepper-pills">
     <?php foreach ($tahapNama as $i => $nama):
         $no = $i + 1;
-        $kelas = $no < $tahap ? 'selesai' : ($no === $tahap ? 'aktif' : '');
+        $kelas = $no < $tahap ? 'selesai' : ($no === $tahap ? 'aktif' : 'tertunda');
     ?>
       <div class="step-pill <?= $kelas ?>">
         <div class="step-pill-left">
@@ -189,9 +215,15 @@ require __DIR__ . '/../includes/header.php';
 
     <div style="padding-top:14px; border-top:1px solid var(--outline-variant); display:flex; flex-direction:column; gap:8px;">
       <span class="text-label" style="font-size:11px; font-weight:600; color:var(--outline); text-transform:uppercase;">Dosen Pembimbing</span>
-      <div class="kartu-sub" style="padding:12px 14px;">
-        <p class="text-label" style="font-size:11px; font-weight:600; color:var(--tertiary);">Pembimbing Utama</p>
-        <p style="font-size:14px; font-weight:600; margin-top:2px;"><?= e($judul['nama_pembimbing'] ?? 'Belum ditetapkan') ?></p>
+      <div class="advisor-card-dark">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="text-label" style="font-size:11px; font-weight:600; color:var(--hero-obsidian-sub); text-transform:uppercase;">Pembimbing Utama</span>
+          <span class="advisor-pill"><?= $judul && $judul['nama_pembimbing'] ? 'Aktif' : 'Menunggu' ?></span>
+        </div>
+        <p style="font-size:15px; font-weight:600; margin-top:2px;"><?= e($judul['nama_pembimbing'] ?? 'Belum ditetapkan') ?></p>
+        <?php if (!empty($judul['nip_pembimbing'])): ?>
+          <small class="mono" style="color:var(--hero-obsidian-sub);">NIP/NIDN. <?= e($judul['nip_pembimbing']) ?></small>
+        <?php endif; ?>
       </div>
     </div>
   </article>
@@ -201,7 +233,7 @@ require __DIR__ . '/../includes/header.php';
     <article class="kartu stat kartu-hero-primary">
       <div class="stat-top">
         <span class="stat-label">Bimbingan Valid</span>
-        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">fact_check</span>
+        <span class="stat-icon-pill"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">fact_check</span></span>
       </div>
       <div>
         <div class="stat-nilai"><?= $tervalidasi ?> / <?= MIN_BIMBINGAN ?></div>
@@ -217,7 +249,7 @@ require __DIR__ . '/../includes/header.php';
     <article class="kartu stat">
       <div class="stat-top">
         <span class="stat-label">Skor Kemiripan</span>
-        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px; color:var(--on-surface-variant);">plagiarism</span>
+        <span class="stat-icon-pill"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">plagiarism</span></span>
       </div>
       <div>
         <div class="stat-nilai"><?= $judul ? e(number_format((float) $judul['kemiripan'], 1)) . '%' : '0%' ?></div>
@@ -229,7 +261,7 @@ require __DIR__ . '/../includes/header.php';
     <article class="kartu stat">
       <div class="stat-top">
         <span class="stat-label">Catatan Tertunda</span>
-        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px; color:var(--on-surface-variant);">pending_actions</span>
+        <span class="stat-icon-pill"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">pending_actions</span></span>
       </div>
       <div>
         <div class="stat-nilai"><?= $belumSelesai ?></div>
@@ -241,7 +273,7 @@ require __DIR__ . '/../includes/header.php';
     <article class="kartu stat">
       <div class="stat-top">
         <span class="stat-label">Status Sidang</span>
-        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px; color:var(--on-surface-variant);">event_available</span>
+        <span class="stat-icon-pill"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">event_available</span></span>
       </div>
       <div>
         <div class="stat-nilai" style="font-size:22px;"><?= $sidang ? 'Terdaftar' : 'Belum' ?></div>
@@ -321,7 +353,7 @@ require __DIR__ . '/../includes/header.php';
         <h2 class="judul-kartu" style="margin:0;">Riwayat Bimbingan &amp; Logbook</h2>
         <span class="lencana lencana-abu tabular-nums"><?= count($logbookList) ?> Terbaru</span>
       </div>
-      <div class="top-search" style="display:block; width:220px;">
+      <div class="table-search">
         <span class="material-symbols-outlined" aria-hidden="true">search</span>
         <input type="search" id="logbookSearch" placeholder="Cari topik atau catatan...">
       </div>

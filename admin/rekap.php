@@ -21,29 +21,40 @@ $st = $pdo->query("SELECT u.nama, j.judul, j.status AS status_judul,
 $rekap = $st->fetchAll();
 
 $judulHalaman = 'Rekap & Perhatian';
+$subjudulHalaman = 'Pantau distribusi peran pengguna, antrean verifikasi judul/sidang, dan progres kemajuan tugas akhir mahasiswa.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <section class="grid-stat">
-  <?= kartu_statistik('Mahasiswa', $mahasiswa, 'Pengguna berperan mahasiswa') ?>
-  <?= kartu_statistik('Dosen', $dosen, 'Pengguna berperan dosen') ?>
-  <?= kartu_statistik('Admin', $admin, 'Pengguna berperan admin') ?>
-  <?= kartu_statistik('Judul menunggu', $judulMenunggu, 'Belum diputuskan') ?>
-  <?= kartu_statistik('Sidang aktif', $sidangAktif, 'Dalam proses') ?>
-  <?= kartu_statistik('Naskah masuk', $naskahMasuk, 'Belum diarsipkan') ?>
+  <?= kartu_statistik('Mahasiswa', $mahasiswa, 'Pengguna berperan mahasiswa', 'school', 'secondary') ?>
+  <?= kartu_statistik('Dosen', $dosen, 'Pengguna berperan dosen', 'supervisor_account') ?>
+  <?= kartu_statistik('Admin', $admin, 'Pengguna berperan admin', 'admin_panel_settings') ?>
+  <?= kartu_statistik('Judul Menunggu', $judulMenunggu, 'Belum diputuskan Admin', 'rule', $judulMenunggu > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Sidang Aktif', $sidangAktif, 'Dalam proses sidang', 'event_available') ?>
+  <?= kartu_statistik('Naskah Masuk', $naskahMasuk, 'Belum diarsipkan', 'inventory_2') ?>
 </section>
 
 <section class="kartu">
-  <h2 class="judul-kartu">Rekap kemajuan mahasiswa</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Rekap kemajuan mahasiswa</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($rekap) ?> Mahasiswa</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau judul...">
+    </div>
+  </div>
   <?php if ($rekap): ?>
-    <div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Mahasiswa</th><th>Judul</th><th>Judul</th><th>Sidang</th><th>Revisi</th><th>Naskah</th></tr></thead><tbody>
+    <div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Mahasiswa</th><th>Judul Skripsi</th><th>Status Judul</th><th>Sidang</th><th>Revisi</th><th>Naskah</th></tr></thead><tbody>
       <?php foreach ($rekap as $r): ?>
         <tr>
-          <td><?= e($r['nama']) ?></td><td><?= e($r['judul']) ?></td>
-          <td><?= lencana(str_replace('_', ' ', $r['status_judul']), $r['status_judul'] === 'disetujui' ? 'hijau' : ($r['status_judul'] === 'ditolak' ? 'merah' : 'kuning')) ?></td>
-          <td><?= lencana(str_replace('_', ' ', $r['status_sidang'] ?: 'belum'), $r['status_sidang'] ? 'biru' : 'abu') ?></td>
-          <td><?= lencana(str_replace('_', ' ', $r['revisi_status'] ?: 'belum'), $r['revisi_status'] === 'disetujui' ? 'hijau' : 'abu') ?></td>
-          <td><?= lencana(str_replace('_', ' ', $r['status_naskah'] ?: 'belum'), $r['status_naskah'] === 'diarsipkan' ? 'hijau' : 'abu') ?></td>
+          <td><strong><?= e($r['nama']) ?></strong></td>
+          <td><?= e($r['judul']) ?></td>
+          <td><?= lencana(ucfirst(str_replace('_', ' ', $r['status_judul'])), $r['status_judul'] === 'disetujui' ? 'hijau' : ($r['status_judul'] === 'ditolak' ? 'merah' : 'kuning')) ?></td>
+          <td><?= lencana(ucfirst(str_replace('_', ' ', $r['status_sidang'] ?: 'belum')), $r['status_sidang'] ? 'biru' : 'abu') ?></td>
+          <td><?= lencana(ucfirst(str_replace('_', ' ', $r['revisi_status'] ?: 'belum')), $r['revisi_status'] === 'disetujui' ? 'hijau' : 'abu') ?></td>
+          <td><?= lencana(ucfirst(str_replace('_', ' ', $r['status_naskah'] ?: 'belum')), $r['status_naskah'] === 'diarsipkan' ? 'hijau' : 'abu') ?></td>
         </tr>
       <?php endforeach; ?>
     </tbody></table></div>

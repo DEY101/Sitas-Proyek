@@ -51,12 +51,30 @@ $st = $pdo->prepare("SELECT s.*, j.id AS judul_id, j.judul, u.nama AS nama_mahas
 $st->execute([$uid]);
 $daftar = $st->fetchAll();
 
+$menungguSidang = count(array_filter($daftar, fn($s) => !$s['persetujuan_dosen']));
+$disetujuiSidang = count(array_filter($daftar, fn($s) => (bool) $s['persetujuan_dosen']));
+
 $judulHalaman = 'Maju Sidang';
+$subjudulHalaman = 'Berikan persetujuan maju sidang proposal bagi mahasiswa yang telah memenuhi syarat bimbingan.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik('Menunggu Persetujuan', $menungguSidang, 'Permohonan maju sidang proposal', 'hourglass_top', $menungguSidang > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Sudah Disetujui', $disetujuiSidang, 'Siap diperiksa berkasnya oleh TU', 'verified') ?>
+</section>
+
 <section class="kartu">
-  <h2 class="judul-kartu">Persetujuan mahasiswa maju sidang proposal</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Persetujuan mahasiswa maju sidang proposal</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Mahasiswa</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau judul...">
+    </div>
+  </div>
   <?php if ($daftar): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
@@ -64,17 +82,17 @@ require __DIR__ . '/../includes/header.php';
         <tbody>
           <?php foreach ($daftar as $s): ?>
             <tr>
-              <td><?= e($s['nama_mahasiswa']) ?></td>
+              <td><strong><?= e($s['nama_mahasiswa']) ?></strong></td>
               <td><?= e($s['judul']) ?></td>
-              <td><?= (int) $s['tervalidasi'] ?> / <?= MIN_BIMBINGAN ?></td>
+              <td class="tabular-nums"><strong><?= (int) $s['tervalidasi'] ?></strong> / <?= MIN_BIMBINGAN ?></td>
               <td><?= lencana($s['persetujuan_dosen'] ? 'Disetujui' : 'Menunggu', $s['persetujuan_dosen'] ? 'hijau' : 'kuning') ?></td>
               <td>
                 <?php if (!$s['persetujuan_dosen']): ?>
                   <form method="post" class="aksi-baris">
                     <?= csrf_field() ?>
                     <input type="hidden" name="sidang_id" value="<?= (int) $s['id'] ?>">
-                    <button type="submit" name="aksi" value="setujui" class="btn btn-utama">Setujui</button>
-                    <button type="submit" name="aksi" value="tolak" class="btn btn-bahaya">Belum siap</button>
+                    <button type="submit" name="aksi" value="setujui" class="btn btn-utama btn-sm">Setujui</button>
+                    <button type="submit" name="aksi" value="tolak" class="btn btn-bahaya btn-sm">Belum siap</button>
                   </form>
                 <?php else: ?>
                   <span class="redup">Sudah diproses</span>

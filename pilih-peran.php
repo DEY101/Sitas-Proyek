@@ -23,6 +23,9 @@ $ikonPeran = [
     'dosen'     => ['supervisor_account', 'Validasi logbook, tinjau draf bab, dan nilai sidang mahasiswa.'],
     'admin'     => ['admin_panel_settings', 'Verifikasi judul, kelengkapan berkas, jadwal penguji, dan surat SK.'],
 ];
+
+$userLogin = pengguna_login();
+$namaBersih = rtrim((string) $userLogin['nama'], '.');
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -43,74 +46,93 @@ $ikonPeran = [
   <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
   <link rel="stylesheet" href="<?= e(url('assets/css/style.css')) ?>">
 </head>
-<body class="halaman-tamu">
-  <main class="auth-split">
-    <section class="auth-brand-panel">
-      <header class="auth-brand-top">
-        <div class="auth-brand-logo">S</div>
-        <div>
-          <strong><?= e(APP_NAME) ?></strong>
-          <small><?= e(APP_FULL_NAME) ?></small>
+<body class="login-backdrop">
+  <button type="button" class="icon-btn-circle login-theme-float" data-toggle-theme aria-label="Ganti mode terang atau gelap" title="Ganti mode terang atau gelap">
+    <span class="material-symbols-outlined" aria-hidden="true" style="font-size:20px;">dark_mode</span>
+  </button>
+
+  <main class="login-modal-card">
+    <!-- Panel Kiri: Konteks Multi-Peran -->
+    <section class="login-info-pane">
+      <div style="display:flex; flex-direction:column; gap:20px;">
+        <span class="login-info-pill">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">swap_horiz</span>
+          <span>Akses Multi-Peran</span>
+        </span>
+
+        <div class="login-info-body">
+          <h2>Halo, <?= e($namaBersih) ?>.</h2>
+          <p>
+            Akun Anda terdaftar dengan lebih dari satu kewenangan peran pada sistem <?= e(APP_NAME) ?>.
+          </p>
+          <p>
+            Pilih ruang kerja peran yang sesuai untuk sesi aktif saat ini. Anda dapat berpindah peran kapan saja melalui menu navigasi di dalam ruang kerja.
+          </p>
         </div>
+      </div>
+
+      <div class="login-quote-card">
+        <p class="mono" style="color:var(--on-surface); font-weight:600; font-style:normal;">
+          <?= e($userLogin['email']) ?>
+          <?php if (!empty($userLogin['nim_nidn'])): ?>
+            · NIP/NIM <?= e($userLogin['nim_nidn']) ?>
+          <?php endif; ?>
+        </p>
+        <strong><?= e(APP_FULL_NAME) ?> · Pemisahan Hak Akses Terproteksi</strong>
+      </div>
+    </section>
+
+    <!-- Panel Kanan: Pemilih Peran -->
+    <section class="login-form-pane">
+      <header class="login-form-header">
+        <div class="login-brand-emblem">S</div>
+        <span class="login-module-pill">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">badge</span>
+          <span>Pilih Ruang Kerja</span>
+        </span>
+        <h1>Masuk sebagai</h1>
+        <p>Pilih salah satu peran di bawah untuk melanjutkan ke dashboard.</p>
       </header>
 
-      <div class="auth-hero">
-        <h1>Halo, <?= e(pengguna_login()['nama']) ?>.</h1>
-        <p>
-          Akun Anda memiliki akses multi-peran. Pilih ruang kerja peran yang ingin digunakan pada sesi kali ini.
-        </p>
-      </div>
-
-      <footer class="auth-brand-footer">
-        <span><?= e(pengguna_login()['email']) ?></span>
-        <span class="mono">Akses Multi-Peran</span>
-      </footer>
-    </section>
-
-    <section class="auth-form-panel">
-      <button type="button" class="icon-btn-circle auth-theme-toggle" data-toggle-theme aria-label="Ganti mode terang atau gelap" title="Ganti mode terang atau gelap">
-        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:20px;">dark_mode</span>
-      </button>
-      <div class="auth-card">
-        <header class="auth-card-header">
-          <h2>Masuk sebagai</h2>
-          <p>Pilih salah satu peran di bawah untuk melanjutkan ke dashboard.</p>
-        </header>
-
-        <?php foreach (ambil_flash() as $f): ?>
-          <div class="alert alert-<?= e($f['tipe']) ?>"><?= e($f['pesan']) ?></div>
-        <?php endforeach; ?>
-
-        <form method="post" class="daftar-peran">
-          <?= csrf_field() ?>
-          <?php foreach ($punyaPeran as $p):
-              [$ikon, $ket] = $ikonPeran[$p] ?? ['person', 'Masuk ke ruang kerja peran ini.'];
-          ?>
-            <button type="submit" name="peran" value="<?= e($p) ?>" class="btn-peran-card">
-              <span style="display:flex; align-items:center; gap:14px;">
-                <span style="width:42px; height:42px; border-radius:9999px; background:var(--primary-fixed); color:var(--primary); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
-                  <span class="material-symbols-outlined" aria-hidden="true"><?= e($ikon) ?></span>
-                </span>
-                <span>
-                  <strong style="display:block; font-size:15px; color:var(--on-surface);"><?= e(NAMA_PERAN[$p]) ?></strong>
-                  <small style="display:block; font-size:12.5px; color:var(--on-surface-variant); margin-top:2px;"><?= e($ket) ?></small>
-                </span>
-              </span>
-              <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--on-surface-variant);">arrow_forward</span>
-            </button>
-          <?php endforeach; ?>
-        </form>
-
-        <form method="post" action="<?= e(url('logout.php')) ?>" style="text-align:center;">
-          <?= csrf_field() ?>
-          <button type="submit" class="btn btn-garis btn-sm">
-            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">logout</span>
-            <span>Keluar dari akun</span>
+      <?php foreach (ambil_flash() as $f): ?>
+        <div class="alert alert-<?= e($f['tipe']) ?> login-dismiss-alert">
+          <span><?= e($f['pesan']) ?></span>
+          <button type="button" class="login-dismiss-close" aria-label="Tutup pesan" onclick="this.parentElement.remove()">
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">close</span>
           </button>
-        </form>
-      </div>
+        </div>
+      <?php endforeach; ?>
+
+      <form method="post" class="daftar-peran">
+        <?= csrf_field() ?>
+        <?php foreach ($punyaPeran as $p):
+            [$ikon, $ket] = $ikonPeran[$p] ?? ['person', 'Masuk ke ruang kerja peran ini.'];
+        ?>
+          <button type="submit" name="peran" value="<?= e($p) ?>" class="btn-peran-card">
+            <span style="display:flex; align-items:center; gap:14px;">
+              <span style="width:42px; height:42px; border-radius:9999px; background:var(--primary-fixed); color:var(--primary); display:inline-flex; align-items:center; justify-content:center; flex-shrink:0;">
+                <span class="material-symbols-outlined" aria-hidden="true"><?= e($ikon) ?></span>
+              </span>
+              <span>
+                <strong style="display:block; font-size:15px; color:var(--on-surface);"><?= e(NAMA_PERAN[$p]) ?></strong>
+                <small style="display:block; font-size:12.5px; color:var(--on-surface-variant); margin-top:2px;"><?= e($ket) ?></small>
+              </span>
+            </span>
+            <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--on-surface-variant);">arrow_forward</span>
+          </button>
+        <?php endforeach; ?>
+      </form>
+
+      <form method="post" action="<?= e(url('logout.php')) ?>">
+        <?= csrf_field() ?>
+        <button type="submit" class="btn btn-garis btn-penuh login-btn-rounded" style="padding:11px 20px;">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:17px;">logout</span>
+          <span>Keluar dari akun</span>
+        </button>
+      </form>
     </section>
   </main>
+
   <script src="<?= e(url('assets/js/app.js')) ?>"></script>
 </body>
 </html>

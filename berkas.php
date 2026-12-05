@@ -26,11 +26,28 @@ $isAdmin = $peranAktif === 'admin' || in_array('admin', daftar_peran(), true);
 $diizinkan = $isAdmin;
 
 if (!$diizinkan) {
+    $stFoto = $pdo->prepare('SELECT user_id FROM user_profiles WHERE foto_path = ? LIMIT 1');
+    $stFoto->execute([$relPath]);
+    if ($stFoto->fetch()) {
+        $diizinkan = true;
+    }
+}
+
+if (!$diizinkan) {
+    $stTpl = $pdo->prepare('SELECT id FROM master_template WHERE file_path = ? LIMIT 1');
+    $stTpl->execute([$relPath]);
+    if ($stTpl->fetch()) {
+        $diizinkan = true;
+    }
+}
+
+if (!$diizinkan) {
     $cekQueries = [
         'SELECT mahasiswa_id, pembimbing_id, NULL AS penguji_id FROM judul_skripsi WHERE proposal_path = ? LIMIT 1',
         'SELECT j.mahasiswa_id, j.pembimbing_id, NULL AS penguji_id FROM bab_dokumen b JOIN judul_skripsi j ON j.id = b.judul_id WHERE b.file_path = ? LIMIT 1',
         'SELECT j.mahasiswa_id, j.pembimbing_id, s.penguji_id FROM sidang s JOIN judul_skripsi j ON j.id = s.judul_id WHERE s.revisi_path = ? LIMIT 1',
         'SELECT j.mahasiswa_id, j.pembimbing_id, NULL AS penguji_id FROM naskah_final n JOIN judul_skripsi j ON j.id = n.judul_id WHERE n.file_path = ? LIMIT 1',
+        'SELECT pemohon_id AS mahasiswa_id, NULL AS pembimbing_id, NULL AS penguji_id FROM surat WHERE file_path = ? LIMIT 1',
     ];
     foreach ($cekQueries as $sql) {
         $st = $pdo->prepare($sql);
@@ -57,12 +74,23 @@ $mime  = $finfo ? finfo_file($finfo, $fullPath) : 'application/pdf';
 if ($finfo) {
     finfo_close($finfo);
 }
-if ($mime !== 'application/pdf') {
+$mimeAman = [
+    'application/pdf',
+    'application/msword',
+    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    'image/jpeg',
+    'image/png',
+    'image/webp',
+];
+if (!in_array($mime, $mimeAman, true)) {
     $mime = 'application/octet-stream';
 }
 
+$isDownload = isset($_GET['download']) && $_GET['download'] === '1';
+$disposition = ($isDownload || $mime === 'application/octet-stream') ? 'attachment' : 'inline';
+
 header('Content-Type: ' . $mime);
-header('Content-Disposition: inline; filename="' . basename($fullPath) . '"');
+header('Content-Disposition: ' . $disposition . '; filename="' . basename($fullPath) . '"');
 header('Content-Length: ' . filesize($fullPath));
 header('X-Content-Type-Options: nosniff');
 header('Cache-Control: private, max-age=300');

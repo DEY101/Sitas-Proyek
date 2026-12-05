@@ -57,7 +57,13 @@ require __DIR__ . '/../includes/header.php';
         <h2 class="judul-kartu">Mahasiswa Bimbingan Aktif</h2>
         <span class="lencana lencana-abu tabular-nums"><?= $jumlah ?> Mahasiswa</span>
       </div>
-      <a href="<?= e(url('dosen/bimbingan.php')) ?>" class="btn btn-garis btn-sm">Lihat Semua</a>
+      <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+        <div class="table-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" data-table-search="" placeholder="Cari mahasiswa atau NIM...">
+        </div>
+        <a href="<?= e(url('dosen/bimbingan.php')) ?>" class="btn btn-garis btn-sm">Lihat Semua</a>
+      </div>
     </div>
 
     <?php if ($bimbingan): ?>

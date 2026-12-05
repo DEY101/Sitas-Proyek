@@ -21,17 +21,27 @@ $st->execute([$uid]);
 $bimbingan = $st->fetchAll();
 
 $judulHalaman = 'Mahasiswa Bimbingan';
+$subjudulHalaman = 'Pantau progres bimbingan logbook, persetujuan bab, dan kesiapan maju sidang seluruh mahasiswa bimbingan.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <section class="grid-stat">
-  <?= kartu_statistik('Mahasiswa bimbingan', count($bimbingan), 'Judul yang sudah disetujui') ?>
-  <?= kartu_statistik('Siap maju sidang', count(array_filter($bimbingan, fn($b) => (int) $b['tervalidasi'] >= MIN_BIMBINGAN)), 'Minimal ' . MIN_BIMBINGAN . ' bimbingan tervalidasi') ?>
-  <?= kartu_statistik('Kuota pembimbing', count($bimbingan) . ' / ' . KUOTA_PEMBIMBING, 'Mahasiswa bimbingan aktif') ?>
+  <?= kartu_statistik('Mahasiswa Bimbingan', count($bimbingan), 'Judul yang sudah disetujui', 'groups', 'secondary') ?>
+  <?= kartu_statistik('Siap Maju Sidang', count(array_filter($bimbingan, fn($b) => (int) $b['tervalidasi'] >= MIN_BIMBINGAN)), 'Minimal ' . MIN_BIMBINGAN . ' bimbingan tervalidasi', 'verified', 'primary') ?>
+  <?= kartu_statistik('Kuota Pembimbing', count($bimbingan) . ' / ' . KUOTA_PEMBIMBING, 'Batas maksimal bimbingan aktif', 'pie_chart') ?>
 </section>
 
 <section class="kartu">
-  <h2 class="judul-kartu">Daftar mahasiswa bimbingan</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Daftar mahasiswa bimbingan</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($bimbingan) ?> Mahasiswa</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau judul...">
+    </div>
+  </div>
   <?php if ($bimbingan): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
@@ -51,26 +61,26 @@ require __DIR__ . '/../includes/header.php';
             <tr>
               <td>
                 <strong><?= e($b['nama']) ?></strong><br>
-                <small class="redup"><?= e($b['nim_nidn'] ?: '-') ?></small>
+                <small class="mono redup"><?= e($b['nim_nidn'] ?: '-') ?></small>
               </td>
               <td><?= e($b['judul']) ?></td>
-              <td>
-                <?= (int) $b['tervalidasi'] ?> / <?= MIN_BIMBINGAN ?> tervalidasi
+              <td class="tabular-nums">
+                <strong><?= (int) $b['tervalidasi'] ?></strong> / <?= MIN_BIMBINGAN ?> tervalidasi
                 <?php if ((int) $b['logbook_menunggu'] > 0): ?>
-                  <br><small class="redup"><?= (int) $b['logbook_menunggu'] ?> menunggu validasi</small>
+                  <br><small style="color:var(--warning); font-weight:600;"><?= (int) $b['logbook_menunggu'] ?> menunggu validasi</small>
                 <?php endif; ?>
               </td>
-              <td>
-                <?= (int) $b['bab_ok'] ?> / 5
+              <td class="tabular-nums">
+                <strong><?= (int) $b['bab_ok'] ?></strong> / 5
                 <?php if ((int) $b['bab_menunggu'] > 0): ?>
-                  <br><small class="redup"><?= (int) $b['bab_menunggu'] ?> menunggu review</small>
+                  <br><small style="color:var(--warning); font-weight:600;"><?= (int) $b['bab_menunggu'] ?> menunggu review</small>
                 <?php endif; ?>
               </td>
               <td><?= $siap ? lencana('Siap maju sidang', 'hijau') : lencana('Masih bimbingan', 'kuning') ?></td>
               <td>
                 <div class="aksi-cepat">
-                  <a class="btn btn-garis" href="<?= e(url('dosen/logbook.php')) ?>">Logbook</a>
-                  <a class="btn btn-garis" href="<?= e(url('dosen/bab.php')) ?>">Bab</a>
+                  <a class="btn btn-garis btn-sm" href="<?= e(url('dosen/logbook.php')) ?>">Logbook</a>
+                  <a class="btn btn-garis btn-sm" href="<?= e(url('dosen/bab.php')) ?>">Bab</a>
                 </div>
               </td>
             </tr>

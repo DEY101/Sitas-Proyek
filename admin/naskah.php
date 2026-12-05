@@ -44,12 +44,30 @@ $st = $pdo->query("SELECT n.*, j.judul, u.nama AS nama_mahasiswa, u.nim_nidn
                    ORDER BY n.status = 'terkirim_admin' DESC, n.created_at DESC");
 $daftar = $st->fetchAll();
 
+$naskahMasukCount     = count(array_filter($daftar, fn($n) => $n['status'] === 'terkirim_admin'));
+$naskahArsipCount     = count(array_filter($daftar, fn($n) => $n['status'] === 'diarsipkan'));
+
 $judulHalaman = 'Naskah Final';
+$subjudulHalaman = 'Verifikasi naskah final mahasiswa dan tetapkan kebijakan akses repositori (Publik, Internal, atau Ditunda).';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik('Menunggu Arsip', $naskahMasukCount, 'Naskah final baru dikirim', 'inventory_2', $naskahMasukCount > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Sudah Diarsipkan', $naskahArsipCount, 'Tersimpan di repositori prodi', 'verified', 'secondary') ?>
+</section>
+
 <section class="kartu">
-  <h2 class="judul-kartu">Antrean naskah final</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Antrean naskah final</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Naskah</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau judul...">
+    </div>
+  </div>
   <?php if ($daftar): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
@@ -57,22 +75,25 @@ require __DIR__ . '/../includes/header.php';
         <tbody>
           <?php foreach ($daftar as $n): ?>
             <tr>
-              <td><strong><?= e($n['nama_mahasiswa']) ?></strong><br><small class="redup"><?= e($n['nim_nidn'] ?: '-') ?></small></td>
+              <td><strong><?= e($n['nama_mahasiswa']) ?></strong><br><small class="mono redup"><?= e($n['nim_nidn'] ?: '-') ?></small></td>
               <td><?= e($n['judul']) ?></td>
-              <td><?= e(tanggal_id($n['created_at'], true)) ?></td>
-              <td><?= lencana(str_replace('_', ' ', $n['status']), $n['status'] === 'diarsipkan' ? 'hijau' : 'kuning') ?><br><small><?= e($n['akses'] ?: 'Belum ditetapkan') ?></small></td>
+              <td class="tabular-nums" style="white-space:nowrap;"><?= e(tanggal_id($n['created_at'], true)) ?></td>
+              <td><?= lencana(ucfirst(str_replace('_', ' ', $n['status'])), $n['status'] === 'diarsipkan' ? 'hijau' : 'kuning') ?><br><small class="redup"><?= e($n['akses'] ? ucfirst($n['akses']) : 'Belum ditetapkan') ?></small></td>
               <td>
-                <a class="btn btn-garis" href="<?= e(url_berkas($n['file_path'])) ?>" target="_blank" rel="noopener">Lihat PDF</a>
+                <a class="btn btn-garis btn-sm" href="<?= e(url_berkas($n['file_path'])) ?>" target="_blank" rel="noopener">
+                  <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span>
+                  <span>Lihat PDF</span>
+                </a>
                 <?php if ($n['status'] === 'terkirim_admin'): ?>
                   <form method="post" class="aksi-baris" style="margin-top:8px">
                     <?= csrf_field() ?>
                     <input type="hidden" name="naskah_id" value="<?= (int) $n['id'] ?>">
-                    <select name="akses" aria-label="Opsi akses">
+                    <select name="akses" aria-label="Opsi akses" style="width:auto; padding:6px 12px; font-size:12px;">
                       <option value="publik">Publik</option>
                       <option value="internal">Internal</option>
                       <option value="ditunda">Ditunda</option>
                     </select>
-                    <button type="submit" name="aksi" value="arsipkan" class="btn btn-utama">Arsipkan</button>
+                    <button type="submit" name="aksi" value="arsipkan" class="btn btn-utama btn-sm">Arsipkan</button>
                   </form>
                 <?php endif; ?>
               </td>

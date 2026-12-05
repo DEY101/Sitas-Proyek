@@ -13,9 +13,11 @@ Thumbs.db
 
 # Uploaded files and runtime storage
 storage/bab/*
+storage/foto/*
 storage/naskah/*
 storage/proposal/*
 storage/surat/*
+storage/template/*
 
 # PHP and temporary files
 *.log

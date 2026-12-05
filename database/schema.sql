@@ -10,7 +10,7 @@ USE sitas_db;
 SET FOREIGN_KEY_CHECKS = 0;
 DROP TABLE IF EXISTS audit_log, notifikasi, master_template, master_aturan, master_periode,
   master_ruang, ganti_pembimbing, surat, naskah_final, sidang_nilai, sidang, bab_diskusi,
-  bab_dokumen, logbook, judul_skripsi, user_roles, users;
+  bab_dokumen, logbook, judul_skripsi, user_profiles, user_roles, users;
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ---------- Pengguna dan peran (FR-01, FR-02, FR-27) ----------
@@ -29,6 +29,38 @@ CREATE TABLE user_roles (
   user_id INT UNSIGNED NOT NULL,
   role    ENUM('mahasiswa','dosen','admin') NOT NULL,
   PRIMARY KEY (user_id, role),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE user_profiles (
+  user_id          INT UNSIGNED PRIMARY KEY,
+  foto_path        VARCHAR(255) NULL,
+  nik              VARCHAR(32)  NULL,
+  tempat_lahir     VARCHAR(80)  NULL,
+  tgl_lahir        DATE         NULL,
+  jenis_kelamin    ENUM('L','P') NULL,
+  agama            VARCHAR(40)  NULL,
+  gol_darah        VARCHAR(5)   NULL,
+  email_pribadi    VARCHAR(150) NULL,
+  fakultas         VARCHAR(120) NULL,
+  prodi            VARCHAR(120) NULL,
+  jenjang          VARCHAR(30)  NULL,
+  angkatan         VARCHAR(10)  NULL,
+  semester_aktif   TINYINT UNSIGNED NULL,
+  sks_lulus        SMALLINT UNSIGNED NULL,
+  ipk              DECIMAL(3,2) NULL,
+  jabatan_akademik VARCHAR(100) NULL,
+  bidang_keahlian  VARCHAR(150) NULL,
+  status_akademik  VARCHAR(40)  NULL,
+  alamat_ktp       TEXT         NULL,
+  alamat_domisili  TEXT         NULL,
+  rt_rw            VARCHAR(20)  NULL,
+  kelurahan        VARCHAR(80)  NULL,
+  kecamatan        VARCHAR(80)  NULL,
+  kota_kabupaten   VARCHAR(100) NULL,
+  provinsi         VARCHAR(80)  NULL,
+  kode_pos         VARCHAR(10)  NULL,
+  updated_at       TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
@@ -170,7 +202,8 @@ CREATE TABLE naskah_final (
 -- ---------- Surat (FR-10, FR-20, FR-24) ----------
 CREATE TABLE surat (
   id             INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-  jenis          ENUM('sk_pembimbing','izin_penelitian','keterangan_aktif','undangan_sidang') NOT NULL,
+  template_id    INT UNSIGNED NULL,
+  jenis          VARCHAR(120) NOT NULL,
   judul_id       INT UNSIGNED NULL,
   pemohon_id     INT UNSIGNED NOT NULL,
   status         ENUM('menunggu','terbit','ditolak') NOT NULL DEFAULT 'menunggu',
@@ -178,10 +211,12 @@ CREATE TABLE surat (
   tahun          SMALLINT UNSIGNED NULL,
   nomor          VARCHAR(50) NULL,                 -- format nomor/SITAS/tahun (BR-12)
   qr_token       VARCHAR(64) NULL,
+  file_path      VARCHAR(255) NULL,
   diterbitkan_at DATETIME NULL,
   created_at     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (judul_id)   REFERENCES judul_skripsi(id) ON DELETE SET NULL,
-  FOREIGN KEY (pemohon_id) REFERENCES users(id)
+  FOREIGN KEY (template_id) REFERENCES master_template(id) ON DELETE SET NULL,
+  FOREIGN KEY (judul_id)    REFERENCES judul_skripsi(id) ON DELETE SET NULL,
+  FOREIGN KEY (pemohon_id)  REFERENCES users(id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE ganti_pembimbing (

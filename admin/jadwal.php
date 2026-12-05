@@ -55,27 +55,47 @@ $dosen = $pdo->query("SELECT u.id, u.nama FROM users u
                       ORDER BY u.nama")->fetchAll();
 $ruang = $pdo->query("SELECT id, nama FROM master_ruang WHERE aktif = 1 ORDER BY nama")->fetchAll();
 
+$siapJadwalCount = count(array_filter($daftar, fn($s) => $s['status'] === 'berkas_lengkap'));
+$terjadwalCount  = count(array_filter($daftar, fn($s) => $s['status'] === 'terjadwal'));
+$dinilaiCount    = count(array_filter($daftar, fn($s) => $s['status'] === 'dinilai'));
+
 $judulHalaman = 'Penguji & Jadwal';
+$subjudulHalaman = 'Tetapkan dosen penguji, ruang sidang, dan waktu pelaksanaan untuk pendaftaran dengan berkas lengkap.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik('Menunggu Jadwal', $siapJadwalCount, 'Berkas lengkap siap diplot penguji', 'calendar_month', $siapJadwalCount > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Terjadwal', $terjadwalCount, 'Menunggu pelaksanaan sidang', 'event_available') ?>
+  <?= kartu_statistik('Selesai Dinilai', $dinilaiCount, 'Sidang telah dievaluasi penguji', 'verified', 'secondary') ?>
+</section>
+
 <section class="kartu">
-  <h2 class="judul-kartu">Penjadwalan sidang</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Penjadwalan sidang</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Sidang</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau penguji...">
+    </div>
+  </div>
   <?php if ($daftar): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
-        <thead><tr><th>Mahasiswa</th><th>Jenis / Judul</th><th>Penguji</th><th>Ruang & Waktu</th><th>Status / Aksi</th></tr></thead>
+        <thead><tr><th>Mahasiswa</th><th>Jenis / Judul</th><th>Penguji</th><th>Ruang &amp; Waktu</th><th>Status / Aksi</th></tr></thead>
         <tbody>
           <?php foreach ($daftar as $s): ?>
             <tr>
-              <td><?= e($s['nama_mahasiswa']) ?></td>
-              <td><small class="redup"><?= ucfirst($s['jenis']) ?></small><br><strong><?= e($s['judul']) ?></strong></td>
+              <td><strong><?= e($s['nama_mahasiswa']) ?></strong></td>
+              <td><span class="lencana lencana-abu" style="margin-bottom:4px;"><?= ucfirst($s['jenis']) ?></span><br><strong><?= e($s['judul']) ?></strong></td>
               <td><?= e($s['nama_penguji'] ?: 'Belum ditetapkan') ?></td>
-              <td><?= e($s['nama_ruang'] ?: 'Belum ditetapkan') ?><br><small><?= e($s['jadwal'] ? tanggal_id($s['jadwal'], true) : 'Belum dijadwalkan') ?></small></td>
+              <td><?= e($s['nama_ruang'] ?: 'Belum ditetapkan') ?><br><small class="tabular-nums redup"><?= e($s['jadwal'] ? tanggal_id($s['jadwal'], true) : 'Belum dijadwalkan') ?></small></td>
               <td>
                 <?php if ($s['status'] === 'berkas_lengkap'): ?>
                   <details class="aksi-verifikasi">
-                    <summary class="btn btn-garis">Atur jadwal</summary>
+                    <summary class="btn btn-utama btn-sm">Atur jadwal</summary>
                     <div class="panel-verifikasi">
                       <form method="post">
                         <?= csrf_field() ?>
@@ -92,12 +112,12 @@ require __DIR__ . '/../includes/header.php';
                         </select>
                         <label for="jadwal-<?= (int) $s['id'] ?>">Waktu</label>
                         <input type="datetime-local" id="jadwal-<?= (int) $s['id'] ?>" name="jadwal" required>
-                        <button type="submit" class="btn btn-utama">Simpan jadwal</button>
+                        <button type="submit" class="btn btn-utama btn-sm">Simpan jadwal</button>
                       </form>
                     </div>
                   </details>
                 <?php else: ?>
-                  <?= lencana(str_replace('_', ' ', $s['status']), $s['status'] === 'dinilai' ? 'hijau' : 'biru') ?>
+                  <?= lencana(ucfirst(str_replace('_', ' ', $s['status'])), $s['status'] === 'dinilai' ? 'hijau' : 'biru') ?>
                 <?php endif; ?>
               </td>
             </tr>

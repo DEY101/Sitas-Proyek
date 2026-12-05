@@ -46,16 +46,41 @@ if ($judul) {
 }
 
 $tervalidasi = count(array_filter($daftar, fn($l) => $l['status'] === 'tervalidasi'));
+$menunggu    = count(array_filter($daftar, fn($l) => $l['status'] !== 'tervalidasi'));
+$persenBimbingan = min(100, (int) round(($tervalidasi / max(1, MIN_BIMBINGAN)) * 100));
+
 $judulHalaman = 'Logbook Bimbingan';
+$subjudulHalaman = 'Catat sesi konsultasi bimbingan dan pantau validasi dosen pembimbing (minimal ' . MIN_BIMBINGAN . ' sesi).';
+if ($judul && $tervalidasi >= MIN_BIMBINGAN) {
+    $aksiHeaderHtml = '<a class="btn btn-utama" href="' . e(url('mahasiswa/sidang.php')) . '">'
+        . '<span class="material-symbols-outlined" aria-hidden="true">event_available</span>'
+        . '<span>Daftar Sidang Proposal</span></a>';
+}
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <?php if (!$judul): ?>
-  <section class="kartu"><p class="redup">Logbook tersedia setelah judul skripsi disetujui dan pembimbing ditetapkan.</p></section>
+  <section class="kartu">
+    <div class="alert alert-info">
+      <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">info</span>
+      <span>Logbook bimbingan tersedia setelah judul skripsi Anda disetujui dan dosen pembimbing ditetapkan.</span>
+    </div>
+  </section>
 <?php else: ?>
   <section class="grid-stat">
-    <?= kartu_statistik('Bimbingan tervalidasi', $tervalidasi . ' / ' . MIN_BIMBINGAN, 'Progres menuju sidang') ?>
-    <?= kartu_statistik('Pembimbing', $judul['nama_pembimbing'] ?? '-', 'Dosen pembimbing aktif') ?>
+    <?= kartu_statistik('Bimbingan Tervalidasi', $tervalidasi . ' / ' . MIN_BIMBINGAN, $persenBimbingan . '% menuju syarat sidang', 'fact_check', 'primary') ?>
+    <?= kartu_statistik('Menunggu / Revisi', $menunggu, 'Catatan belum selesai divalidasi', 'pending_actions') ?>
+    <?= kartu_statistik('Pembimbing Aktif', $judul['nama_pembimbing'] ?? '-', 'Dosen pembimbing utama', 'supervisor_account', 'secondary') ?>
+  </section>
+
+  <section class="kartu" style="padding:18px 24px; display:flex; flex-direction:column; gap:10px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:12px;">
+      <strong style="font-size:14px;">Progres Syarat Maju Sidang (BR-03)</strong>
+      <span class="lencana <?= $tervalidasi >= MIN_BIMBINGAN ? 'lencana-hijau' : 'lencana-kuning' ?> tabular-nums"><?= $persenBimbingan ?>%</span>
+    </div>
+    <div class="progress-track">
+      <div class="progress-fill <?= $tervalidasi >= MIN_BIMBINGAN ? 'hijau' : '' ?>" style="width: <?= $persenBimbingan ?>%;"></div>
+    </div>
   </section>
 
   <div class="dua-kolom">
@@ -63,30 +88,47 @@ require __DIR__ . '/../includes/header.php';
       <h2 class="judul-kartu">Tambah catatan bimbingan</h2>
       <form method="post">
         <?= csrf_field() ?>
-        <label for="tanggal">Tanggal bimbingan</label>
+        <label for="tanggal" style="margin-top:0;">Tanggal bimbingan</label>
         <input type="date" id="tanggal" name="tanggal" required value="<?= date('Y-m-d') ?>">
         <label for="topik">Topik</label>
-        <input type="text" id="topik" name="topik" required minlength="5" maxlength="200">
+        <input type="text" id="topik" name="topik" required minlength="5" maxlength="200" placeholder="Contoh: Perbaikan metode penelitian Bab 3">
         <label for="uraian">Uraian bimbingan</label>
-        <textarea id="uraian" name="uraian" required minlength="10"></textarea>
-        <button type="submit" class="btn btn-utama btn-penuh">Kirim catatan</button>
+        <textarea id="uraian" name="uraian" required minlength="10" placeholder="Ringkas hasil diskusi dan rencana tindak lanjut..."></textarea>
+        <button type="submit" class="btn btn-utama btn-penuh">
+          <span class="material-symbols-outlined" aria-hidden="true">send</span>
+          <span>Kirim Catatan Bimbingan</span>
+        </button>
       </form>
     </section>
 
     <section class="kartu">
-      <h2 class="judul-kartu">Riwayat bimbingan</h2>
+      <div class="toolbar">
+        <div style="display:flex; align-items:center; gap:10px;">
+          <h2 class="judul-kartu">Riwayat bimbingan</h2>
+          <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Sesi</span>
+        </div>
+        <div class="table-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" id="logbookSearch" placeholder="Cari topik atau catatan...">
+        </div>
+      </div>
       <?php if ($daftar): ?>
         <div class="tabel-bungkus">
           <table class="tabel">
-            <thead><tr><th>Tanggal</th><th>Topik</th><th>Status</th></tr></thead>
+            <thead><tr><th>ID</th><th>Tanggal</th><th>Topik &amp; Uraian</th><th>Status</th></tr></thead>
             <tbody>
               <?php foreach ($daftar as $l): ?>
                 <tr>
-                  <td><?= e(tanggal_id($l['tanggal'])) ?></td>
-                  <td><strong><?= e($l['topik']) ?></strong><br><small class="redup"><?= e($l['uraian']) ?></small>
-                    <?php if ($l['catatan_dosen']): ?><br><small>Catatan dosen: <?= e($l['catatan_dosen']) ?></small><?php endif; ?>
+                  <td class="mono tabular-nums" style="white-space:nowrap;">LOG-<?= str_pad((string) $l['id'], 3, '0', STR_PAD_LEFT) ?></td>
+                  <td class="tabular-nums" style="white-space:nowrap;"><?= e(tanggal_id($l['tanggal'])) ?></td>
+                  <td>
+                    <strong><?= e($l['topik']) ?></strong><br>
+                    <small class="redup"><?= e($l['uraian']) ?></small>
+                    <?php if ($l['catatan_dosen']): ?>
+                      <br><small style="color:var(--primary); font-weight:500;">Catatan dosen: <?= e($l['catatan_dosen']) ?></small>
+                    <?php endif; ?>
                   </td>
-                  <td><?= lencana(str_replace('_', ' ', $l['status']), $l['status'] === 'tervalidasi' ? 'hijau' : ($l['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
+                  <td><?= lencana(ucfirst(str_replace('_', ' ', $l['status'])), $l['status'] === 'tervalidasi' ? 'hijau' : ($l['status'] === 'perlu_revisi' ? 'merah' : 'kuning')) ?></td>
                 </tr>
               <?php endforeach; ?>
             </tbody>

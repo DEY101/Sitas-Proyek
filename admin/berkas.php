@@ -63,12 +63,30 @@ $st = $pdo->query("SELECT s.*, j.judul, u.nama AS nama_mahasiswa, u.nim_nidn
                    ORDER BY s.status = 'didaftarkan' DESC, s.created_at DESC");
 $daftar = $st->fetchAll();
 
+$berkasMenungguCount = count(array_filter($daftar, fn($s) => $s['status'] === 'didaftarkan'));
+$berkasLengkapCount  = count(array_filter($daftar, fn($s) => $s['status'] !== 'didaftarkan'));
+
 $judulHalaman = 'Berkas & Bebas Pustaka';
+$subjudulHalaman = 'Verifikasi kelengkapan 5 prasyarat administrasi dan bebas tanggungan perpustakaan sebelum penjadwalan sidang.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik('Perlu Verifikasi', $berkasMenungguCount, 'Pendaftaran sidang menunggu checklist TU', 'folder_check', $berkasMenungguCount > 0 ? 'primary' : '') ?>
+  <?= kartu_statistik('Berkas Lengkap', $berkasLengkapCount, 'Siap atau sudah dijadwalkan penguji', 'verified', 'secondary') ?>
+</section>
+
 <section class="kartu">
-  <h2 class="judul-kartu">Pemeriksaan berkas sidang proposal</h2>
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Pemeriksaan berkas sidang proposal</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftar) ?> Pendaftaran</span>
+    </div>
+    <div class="table-search">
+      <span class="material-symbols-outlined" aria-hidden="true">search</span>
+      <input type="search" data-table-search="" placeholder="Cari mahasiswa atau NIM...">
+    </div>
+  </div>
   <?php if ($daftar): ?>
     <div class="tabel-bungkus">
       <table class="tabel">
@@ -76,7 +94,7 @@ require __DIR__ . '/../includes/header.php';
         <tbody>
           <?php foreach ($daftar as $s): ?>
             <tr>
-              <td><strong><?= e($s['nama_mahasiswa']) ?></strong><br><small class="redup"><?= e($s['nim_nidn'] ?: '-') ?></small></td>
+              <td><strong><?= e($s['nama_mahasiswa']) ?></strong><br><small class="mono redup"><?= e($s['nim_nidn'] ?: '-') ?></small></td>
               <td><?= e($s['judul']) ?></td>
               <td><?= lencana($s['persetujuan_dosen'] ? 'Disetujui' : 'Belum', $s['persetujuan_dosen'] ? 'hijau' : 'kuning') ?></td>
               <td>
@@ -97,10 +115,10 @@ require __DIR__ . '/../includes/header.php';
                       <?= e($label) ?>
                     </label>
                   <?php endforeach; ?>
-                  <button type="submit" class="btn btn-utama">Simpan</button>
+                  <button type="submit" class="btn btn-utama btn-sm">Simpan</button>
                 </form>
               </td>
-              <td><?= lencana(str_replace('_', ' ', $s['status']), $s['status'] === 'berkas_lengkap' ? 'hijau' : 'kuning') ?></td>
+              <td><?= lencana(ucfirst(str_replace('_', ' ', $s['status'])), $s['status'] === 'berkas_lengkap' ? 'hijau' : 'kuning') ?></td>
             </tr>
           <?php endforeach; ?>
         </tbody>

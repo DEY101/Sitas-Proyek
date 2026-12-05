@@ -122,21 +122,27 @@ $st = $pdo->query("SELECT u.id, u.nama,
 $dosen = $st->fetchAll();
 
 $judulHalaman = 'Verifikasi Judul';
+$subjudulHalaman = 'Periksa pengajuan judul, cek skor kemiripan (BR-01), dan tetapkan dosen pembimbing sesuai kuota (BR-02).';
 require __DIR__ . '/../includes/header.php';
 ?>
 
 <section class="kartu">
   <div class="toolbar">
-    <h2 class="judul-kartu">Antrean pengajuan judul</h2>
-    <form method="get" class="filter-inline">
-      <label for="status-filter">Status</label>
-      <select id="status-filter" name="status" onchange="this.form.submit()">
-        <option value="menunggu" <?= $statusFilter === 'menunggu' ? 'selected' : '' ?>>Menunggu</option>
-        <option value="disetujui" <?= $statusFilter === 'disetujui' ? 'selected' : '' ?>>Disetujui</option>
-        <option value="ditolak" <?= $statusFilter === 'ditolak' ? 'selected' : '' ?>>Ditolak</option>
-        <option value="semua" <?= $statusFilter === 'semua' ? 'selected' : '' ?>>Semua</option>
-      </select>
-    </form>
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Antrean pengajuan judul</h2>
+      <span class="lencana lencana-abu tabular-nums"><?= count($daftarJudul) ?> Judul</span>
+    </div>
+    <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+      <nav class="segmented-tabs" aria-label="Filter status judul">
+        <?php foreach (['menunggu' => 'Menunggu', 'disetujui' => 'Disetujui', 'ditolak' => 'Ditolak', 'semua' => 'Semua'] as $val => $lbl): ?>
+          <a href="<?= e(url('admin/judul.php?status=' . $val)) ?>" class="segmented-tab <?= $statusFilter === $val ? 'aktif' : '' ?>"><?= e($lbl) ?></a>
+        <?php endforeach; ?>
+      </nav>
+      <div class="table-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" data-table-search="" placeholder="Cari mahasiswa atau judul...">
+      </div>
+    </div>
   </div>
 
   <?php if ($daftarJudul): ?>
@@ -145,7 +151,7 @@ require __DIR__ . '/../includes/header.php';
         <thead>
           <tr>
             <th>Mahasiswa</th>
-            <th>Judul & Bidang</th>
+            <th>Judul &amp; Bidang</th>
             <th>Kemiripan</th>
             <th>Pembimbing</th>
             <th>Tanggal</th>
@@ -155,7 +161,7 @@ require __DIR__ . '/../includes/header.php';
         <tbody>
           <?php foreach ($daftarJudul as $j): ?>
             <tr>
-              <td><strong><?= e($j['nama_mahasiswa']) ?></strong><br><small class="redup"><?= e($j['nim_nidn'] ?: '-') ?></small></td>
+              <td><strong><?= e($j['nama_mahasiswa']) ?></strong><br><small class="mono redup"><?= e($j['nim_nidn'] ?: '-') ?></small></td>
               <td>
                 <strong><?= e($j['judul']) ?></strong><br>
                 <small class="redup"><?= e($j['bidang_minat'] ?: '-') ?></small>
@@ -165,14 +171,14 @@ require __DIR__ . '/../includes/header.php';
               </td>
               <td><?= lencana(number_format((float) $j['kemiripan'], 1) . '%', (float) $j['kemiripan'] >= AMBANG_KEMIRIPAN ? 'merah' : 'hijau') ?></td>
               <td><?= e($j['nama_pembimbing'] ?: 'Belum ditetapkan') ?></td>
-              <td><?= e(tanggal_id($j['diajukan_at'], true)) ?></td>
+              <td class="tabular-nums" style="white-space:nowrap;"><?= e(tanggal_id($j['diajukan_at'], true)) ?></td>
               <td>
                 <?php if ($j['status'] === 'menunggu'): ?>
                   <details class="aksi-verifikasi">
-                    <summary class="btn btn-garis">Proses</summary>
+                    <summary class="btn btn-utama btn-sm">Proses</summary>
                     <div class="panel-verifikasi">
                       <?php if ($j['abstrak']): ?>
-                        <p><strong>Abstrak</strong><br><?= e($j['abstrak']) ?></p>
+                        <p style="font-size:12.5px; margin-bottom:10px;"><strong>Abstrak</strong><br><?= e($j['abstrak']) ?></p>
                       <?php endif; ?>
                       <form method="post">
                         <?= csrf_field() ?>
@@ -187,7 +193,7 @@ require __DIR__ . '/../includes/header.php';
                             </option>
                           <?php endforeach; ?>
                         </select>
-                        <button type="submit" class="btn btn-utama">Setujui</button>
+                        <button type="submit" class="btn btn-utama btn-sm">Setujui</button>
                       </form>
                       <form method="post">
                         <?= csrf_field() ?>
@@ -195,14 +201,14 @@ require __DIR__ . '/../includes/header.php';
                         <input type="hidden" name="aksi" value="tolak">
                         <label for="alasan-<?= (int) $j['id'] ?>">Alasan penolakan</label>
                         <textarea id="alasan-<?= (int) $j['id'] ?>" name="alasan" minlength="10" required></textarea>
-                        <button type="submit" class="btn btn-bahaya">Tolak</button>
+                        <button type="submit" class="btn btn-bahaya btn-sm">Tolak</button>
                       </form>
                     </div>
                   </details>
                 <?php else: ?>
-                  <?= lencana(str_replace('_', ' ', ucfirst($j['status'])), $j['status'] === 'disetujui' ? 'hijau' : 'merah') ?>
+                  <?= lencana(ucfirst(str_replace('_', ' ', $j['status'])), $j['status'] === 'disetujui' ? 'hijau' : 'merah') ?>
                   <?php if ($j['status'] === 'ditolak' && $j['alasan_penolakan']): ?>
-                    <small class="redup"><?= e($j['alasan_penolakan']) ?></small>
+                    <br><small class="redup"><?= e($j['alasan_penolakan']) ?></small>
                   <?php endif; ?>
                 <?php endif; ?>
               </td>

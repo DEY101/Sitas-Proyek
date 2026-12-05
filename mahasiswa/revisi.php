@@ -81,54 +81,111 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $judulHalaman = 'Revisi & Naskah Final';
+$subjudulHalaman = 'Pantau nilai sidang, unggah perbaikan revisi penguji, dan kirim naskah final untuk arsip program studi.';
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik(
+      'Nilai Akhir Sidang',
+      $sidang && $sidang['nilai_akhir'] !== null ? number_format((float) $sidang['nilai_akhir'], 2) : '-',
+      $sidang ? 'Sidang telah dinilai penguji' : 'Menunggu penilaian sidang',
+      'grade',
+      $sidang ? 'primary' : ''
+  ) ?>
+  <?= kartu_statistik(
+      'Status Revisi',
+      $sidang ? ucfirst(str_replace('_', ' ', $sidang['revisi_status'])) : 'Belum Ada',
+      'Validasi perbaikan oleh penguji',
+      'fact_check'
+  ) ?>
+  <?= kartu_statistik(
+      'Naskah Final',
+      $naskah ? ucfirst(str_replace('_', ' ', $naskah['status'])) : 'Belum Kirim',
+      $naskah ? 'Dikirim ' . tanggal_id($naskah['created_at']) : 'Tersedia setelah revisi disetujui',
+      'inventory_2',
+      $naskah && $naskah['status'] === 'diarsipkan' ? 'secondary' : ''
+  ) ?>
+  <?= kartu_statistik(
+      'Kebijakan Akses',
+      $naskah && $naskah['akses'] ? ucfirst($naskah['akses']) : 'Menunggu',
+      'Ditetapkan oleh Admin Prodi',
+      'lock_open'
+  ) ?>
+</section>
+
 <section class="dua-kolom">
-  <section class="kartu">
-    <h2 class="judul-kartu">Hasil sidang dan revisi</h2>
+  <section class="kartu" style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <h2 class="judul-kartu" style="margin:0;">Hasil sidang dan revisi</h2>
+      <?php if ($sidang): ?>
+        <?= lencana(ucfirst(str_replace('_', ' ', $sidang['revisi_status'])), $sidang['revisi_status'] === 'disetujui' ? 'hijau' : 'kuning') ?>
+      <?php endif; ?>
+    </div>
     <?php if ($sidang): ?>
-      <dl class="rincian">
-        <dt>Nilai akhir</dt><dd><strong><?= $sidang['nilai_akhir'] !== null ? number_format((float) $sidang['nilai_akhir'], 2) : '-' ?></strong></dd>
-        <dt>Status revisi</dt><dd><?= lencana(str_replace('_', ' ', $sidang['revisi_status']), $sidang['revisi_status'] === 'disetujui' ? 'hijau' : 'kuning') ?></dd>
+      <dl class="rincian" style="margin-top:0;">
+        <dt>Nilai akhir</dt><dd><strong class="tabular-nums" style="font-size:18px;"><?= $sidang['nilai_akhir'] !== null ? number_format((float) $sidang['nilai_akhir'], 2) : '-' ?></strong></dd>
+        <dt>Status revisi</dt><dd><?= lencana(ucfirst(str_replace('_', ' ', $sidang['revisi_status'])), $sidang['revisi_status'] === 'disetujui' ? 'hijau' : 'kuning') ?></dd>
       </dl>
       <?php if ($sidang['catatan_revisi']): ?>
-        <div class="alert alert-info">Catatan penguji: <?= e($sidang['catatan_revisi']) ?></div>
+        <div class="alert alert-info">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">rate_review</span>
+          <span>Catatan penguji: <?= e($sidang['catatan_revisi']) ?></span>
+        </div>
       <?php endif; ?>
 
       <?php if ($sidang['revisi_status'] !== 'disetujui'): ?>
         <form method="post" enctype="multipart/form-data">
           <?= csrf_field() ?>
           <input type="hidden" name="jenis" value="revisi">
-          <label for="dokumen-revisi">Unggah revisi (PDF, maks. 5 MB)</label>
+          <label for="dokumen-revisi" style="margin-top:0;">Unggah berkas revisi (PDF, maks. 5 MB)</label>
           <input type="file" id="dokumen-revisi" name="dokumen" accept="application/pdf" required>
-          <button type="submit" class="btn btn-utama btn-penuh">Kirim revisi</button>
+          <button type="submit" class="btn btn-utama btn-penuh">
+            <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+            <span>Kirim Berkas Revisi</span>
+          </button>
         </form>
       <?php endif; ?>
     <?php else: ?>
-      <p class="redup">Belum ada sidang yang dinilai.</p>
+      <p class="redup">Belum ada sidang yang dinilai oleh dosen penguji.</p>
     <?php endif; ?>
   </section>
 
-  <section class="kartu">
-    <h2 class="judul-kartu">Naskah final</h2>
+  <section class="kartu" style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <h2 class="judul-kartu" style="margin:0;">Naskah final</h2>
+      <?php if ($naskah): ?>
+        <?= lencana(ucfirst(str_replace('_', ' ', $naskah['status'])), $naskah['status'] === 'diarsipkan' ? 'hijau' : 'kuning') ?>
+      <?php endif; ?>
+    </div>
     <?php if ($naskah): ?>
-      <dl class="rincian">
-        <dt>Status</dt><dd><?= lencana(str_replace('_', ' ', $naskah['status']), $naskah['status'] === 'diarsipkan' ? 'hijau' : 'kuning') ?></dd>
-        <dt>Akses</dt><dd><?= e($naskah['akses'] ?: 'Belum ditetapkan') ?></dd>
-        <dt>Dikirim</dt><dd><?= e(tanggal_id($naskah['created_at'], true)) ?></dd>
+      <dl class="rincian" style="margin-top:0;">
+        <dt>Status</dt><dd><?= lencana(ucfirst(str_replace('_', ' ', $naskah['status'])), $naskah['status'] === 'diarsipkan' ? 'hijau' : 'kuning') ?></dd>
+        <dt>Akses</dt><dd><?= e($naskah['akses'] ? ucfirst($naskah['akses']) : 'Belum ditetapkan') ?></dd>
+        <dt>Dikirim</dt><dd class="tabular-nums"><?= e(tanggal_id($naskah['created_at'], true)) ?></dd>
       </dl>
-      <a class="btn btn-garis" href="<?= e(url_berkas($naskah['file_path'])) ?>" target="_blank" rel="noopener">Lihat naskah</a>
+      <div>
+        <a class="btn btn-garis" href="<?= e(url_berkas($naskah['file_path'])) ?>" target="_blank" rel="noopener">
+          <span class="material-symbols-outlined" aria-hidden="true">visibility</span>
+          <span>Lihat Naskah Final PDF</span>
+        </a>
+      </div>
     <?php elseif ($sidang && $sidang['revisi_status'] === 'disetujui'): ?>
       <form method="post" enctype="multipart/form-data">
         <?= csrf_field() ?>
         <input type="hidden" name="jenis" value="naskah">
-        <label for="dokumen-naskah">Unggah naskah final (PDF, maks. 5 MB)</label>
+        <label for="dokumen-naskah" style="margin-top:0;">Unggah naskah final (PDF, maks. 5 MB)</label>
         <input type="file" id="dokumen-naskah" name="dokumen" accept="application/pdf" required>
-        <button type="submit" class="btn btn-utama btn-penuh">Kirim naskah final</button>
+        <button type="submit" class="btn btn-utama btn-penuh">
+          <span class="material-symbols-outlined" aria-hidden="true">send</span>
+          <span>Kirim Naskah Final</span>
+        </button>
       </form>
     <?php else: ?>
-      <p class="redup">Naskah final dapat dikirim setelah revisi disetujui penguji.</p>
+      <div class="alert alert-info">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">info</span>
+        <span>Naskah final dapat dikirim setelah revisi pasca-sidang disetujui oleh penguji.</span>
+      </div>
     <?php endif; ?>
   </section>
 </section>

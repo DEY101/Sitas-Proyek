@@ -132,7 +132,7 @@ function kartu_statistik(string $label, $nilai, string $keterangan = '', string 
     }
 
     $ikonHtml = $ikon !== ''
-        ? '<span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px; opacity:.85;">' . e($ikon) . '</span>'
+        ? '<span class="stat-icon-pill"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">' . e($ikon) . '</span></span>'
         : '';
 
     return '<article class="' . $kelasKartu . '">'

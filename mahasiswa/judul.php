@@ -79,52 +79,100 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 }
 
 $judulHalaman = 'Pengajuan Judul';
+$subjudulHalaman = 'Ajukan judul tugas akhir, pantau skor kemiripan (BR-01), dan lihat status penetapan dosen pembimbing.';
+if ($judul && !empty($judul['proposal_path'])) {
+    $aksiHeaderHtml = '<a class="btn btn-garis" href="' . e(url_berkas($judul['proposal_path'])) . '" target="_blank" rel="noopener">'
+        . '<span class="material-symbols-outlined" aria-hidden="true">visibility</span>'
+        . '<span>Lihat Proposal PDF</span></a>';
+}
 require __DIR__ . '/../includes/header.php';
 ?>
 
+<section class="grid-stat">
+  <?= kartu_statistik(
+      'Status Judul',
+      $judul ? ucfirst($judul['status']) : 'Belum Ada',
+      $judul ? 'Diajukan ' . tanggal_id($judul['diajukan_at']) : 'Siap mengajukan proposal awal',
+      'article',
+      $judul && $judul['status'] === 'disetujui' ? 'secondary' : 'primary'
+  ) ?>
+  <?= kartu_statistik(
+      'Skor Kemiripan (BR-01)',
+      $judul ? number_format((float) $judul['kemiripan'], 1) . '%' : '0%',
+      'Ambang batas maksimal < ' . AMBANG_KEMIRIPAN . '%',
+      'plagiarism'
+  ) ?>
+  <?= kartu_statistik(
+      'Dosen Pembimbing',
+      $judul && $judul['nama_pembimbing'] ? $judul['nama_pembimbing'] : 'Belum Ditetapkan',
+      $judul ? ($judul['bidang_minat'] ?: 'Bidang minat umum') : 'Ditetapkan Admin setelah verifikasi',
+      'supervisor_account'
+  ) ?>
+</section>
+
 <div class="dua-kolom">
-  <section class="kartu">
-    <h2 class="judul-kartu">Status pengajuan terbaru</h2>
+  <section class="kartu" style="display:flex; flex-direction:column; gap:16px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+      <h2 class="judul-kartu" style="margin:0;">Status pengajuan terbaru</h2>
+      <?php if ($judul): ?>
+        <?= lencana(str_replace('_', ' ', ucfirst($judul['status'])), $judul['status'] === 'disetujui' ? 'hijau' : ($judul['status'] === 'ditolak' ? 'merah' : 'kuning')) ?>
+      <?php else: ?>
+        <?= lencana('Kosong', 'abu') ?>
+      <?php endif; ?>
+    </div>
     <?php if ($judul): ?>
       <p class="judul-skripsi"><?= e($judul['judul']) ?></p>
-      <dl class="rincian">
-        <dt>Status</dt>
-        <dd><?= lencana(str_replace('_', ' ', ucfirst($judul['status'])), $judul['status'] === 'disetujui' ? 'hijau' : ($judul['status'] === 'ditolak' ? 'merah' : 'kuning')) ?></dd>
+      <?php if ($judul['abstrak']): ?>
+        <div class="kartu-sub">
+          <small class="text-label" style="display:block; font-size:11px; font-weight:600; color:var(--on-surface-variant); text-transform:uppercase; margin-bottom:4px;">Abstrak Ringkas</small>
+          <p style="font-size:13.5px; color:var(--on-surface); line-height:1.55;"><?= e($judul['abstrak']) ?></p>
+        </div>
+      <?php endif; ?>
+      <dl class="rincian" style="margin-top:0;">
         <dt>Bidang minat</dt><dd><?= e($judul['bidang_minat'] ?: '-') ?></dd>
-        <dt>Pembimbing</dt><dd><?= e($judul['nama_pembimbing'] ?? 'Belum ditetapkan') ?></dd>
-        <dt>Diajukan</dt><dd><?= e(tanggal_id($judul['diajukan_at'], true)) ?></dd>
+        <dt>Pembimbing</dt><dd><strong><?= e($judul['nama_pembimbing'] ?? 'Belum ditetapkan') ?></strong></dd>
+        <dt>Diajukan</dt><dd class="tabular-nums"><?= e(tanggal_id($judul['diajukan_at'], true)) ?></dd>
         <?php if ($judul['proposal_path']): ?>
           <dt>Proposal</dt><dd><a class="btn btn-garis btn-sm" href="<?= e(url_berkas($judul['proposal_path'])) ?>" target="_blank" rel="noopener"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span><span>Lihat PDF</span></a></dd>
         <?php endif; ?>
       </dl>
       <?php if ($judul['status'] === 'ditolak' && $judul['alasan_penolakan']): ?>
-        <div class="alert alert-galat">Alasan penolakan: <?= e($judul['alasan_penolakan']) ?></div>
+        <div class="alert alert-galat">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">error</span>
+          <span>Alasan penolakan: <?= e($judul['alasan_penolakan']) ?></span>
+        </div>
       <?php endif; ?>
     <?php else: ?>
-      <p class="redup">Belum ada pengajuan judul.</p>
+      <p class="redup">Belum ada pengajuan judul. Silakan isi formulir di samping untuk mengajukan judul skripsi.</p>
     <?php endif; ?>
   </section>
 
   <section class="kartu">
     <h2 class="judul-kartu">Ajukan judul baru</h2>
     <?php if ($judul && in_array($judul['status'], ['menunggu', 'disetujui'], true)): ?>
-      <p class="redup">Form pengajuan tersedia setelah judul ditolak atau diputuskan kembali oleh Admin.</p>
+      <div class="alert alert-info">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">info</span>
+        <span>Form pengajuan tersedia kembali hanya jika pengajuan sebelumnya ditolak oleh Admin.</span>
+      </div>
     <?php else: ?>
       <form method="post" enctype="multipart/form-data">
         <?= csrf_field() ?>
-        <label for="judul">Judul skripsi</label>
-        <input type="text" id="judul" name="judul" required minlength="10" maxlength="255">
+        <label for="judul" style="margin-top:0;">Judul skripsi</label>
+        <input type="text" id="judul" name="judul" required minlength="10" maxlength="255" placeholder="Minimal 10 karakter">
 
         <label for="bidang_minat">Bidang minat</label>
         <input type="text" id="bidang_minat" name="bidang_minat" required maxlength="100" placeholder="Contoh: Machine Learning">
 
         <label for="abstrak">Abstrak singkat</label>
-        <textarea id="abstrak" name="abstrak" required minlength="20"></textarea>
+        <textarea id="abstrak" name="abstrak" required minlength="20" placeholder="Jelaskan latar belakang, metode, dan tujuan penelitian..."></textarea>
 
         <label for="proposal">Proposal awal (PDF, maksimal 5 MB)</label>
         <input type="file" id="proposal" name="proposal" accept="application/pdf" required>
 
-        <button type="submit" class="btn btn-utama btn-penuh">Kirim pengajuan</button>
+        <button type="submit" class="btn btn-utama btn-penuh">
+          <span class="material-symbols-outlined" aria-hidden="true">send</span>
+          <span>Kirim Pengajuan Judul</span>
+        </button>
       </form>
     <?php endif; ?>
   </section>

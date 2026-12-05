@@ -3,6 +3,7 @@
 // Set $judulHalaman sebelum require file ini. Opsional: $subjudulHalaman, $aksiHeaderHtml, $sembunyikanHeader.
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/menu.php';
+require_once __DIR__ . '/profil-helper.php';
 
 wajib_login();
 $pengguna = pengguna_login();
@@ -16,6 +17,17 @@ $sembunyikanHeader = $sembunyikanHeader ?? false;
 $notifTopbar = notifikasi_terbaru((int) $pengguna['id'], 5);
 $inisial     = inisial_nama((string) $pengguna['nama']);
 $berandaUrl  = url(url_beranda_peran($peran));
+$_fotoUser   = !empty($pengguna['foto_path']) ? url_berkas((string) $pengguna['foto_path']) : '';
+$_avatarHtml = $_fotoUser !== ''
+    ? '<img src="' . e($_fotoUser) . '" alt="' . e($pengguna['nama']) . '" class="avatar-photo">'
+    : e($inisial);
+$_nimNidn    = trim((string) ($pengguna['nim_nidn'] ?? ''));
+$_identitasUser = match ($peran) {
+    'mahasiswa' => $_nimNidn !== '' ? 'NIM ' . $_nimNidn : 'Mahasiswa',
+    'dosen'     => $_nimNidn !== '' ? 'NIP ' . $_nimNidn : 'Dosen',
+    default     => $_nimNidn !== '' ? 'NIP ' . $_nimNidn : ((string) ($pengguna['email'] ?? 'Admin')),
+};
+$_profilMenu = menu_profil_items();
 ?>
 <!DOCTYPE html>
 <html lang="id">
@@ -44,19 +56,19 @@ $berandaUrl  = url(url_beranda_peran($peran));
     <div class="rail-group">
       <a href="<?= e($berandaUrl) ?>" aria-label="SITAS Beranda" class="rail-brand" title="<?= e(APP_NAME) ?>">S</a>
       <nav aria-label="Navigasi samping" class="rail-nav">
-        <?php foreach ($menu as $item):
-            [$label, $path, $tahap] = $item;
-            $ikon  = $item[3] ?? 'circle';
-            $siap  = $tahap <= TAHAP_SELESAI;
-            $aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $path);
+        <?php foreach ($menu as $_item):
+            [$_label, $_path, $_tahapMenu] = $_item;
+            $_ikon  = $_item[3] ?? 'circle';
+            $_siap  = $_tahapMenu <= TAHAP_SELESAI;
+            $_aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $_path);
         ?>
-          <?php if ($siap): ?>
-            <a href="<?= e(url($path)) ?>" class="rail-link <?= $aktif ? 'aktif' : '' ?>" title="<?= e($label) ?>" aria-label="<?= e($label) ?>" <?= $aktif ? 'aria-current="page"' : '' ?>>
-              <span class="material-symbols-outlined" aria-hidden="true"><?= e($ikon) ?></span>
+          <?php if ($_siap): ?>
+            <a href="<?= e(url($_path)) ?>" class="rail-link <?= $_aktif ? 'aktif' : '' ?>" title="<?= e($_label) ?>" aria-label="<?= e($_label) ?>" <?= $_aktif ? 'aria-current="page"' : '' ?>>
+              <span class="material-symbols-outlined" aria-hidden="true"><?= e($_ikon) ?></span>
             </a>
           <?php else: ?>
-            <span class="rail-link nonaktif" title="<?= e($label) ?> (Tahap <?= (int) $tahap ?>)" aria-label="<?= e($label) ?>">
-              <span class="material-symbols-outlined" aria-hidden="true"><?= e($ikon) ?></span>
+            <span class="rail-link nonaktif" title="<?= e($_label) ?> (Tahap <?= (int) $_tahapMenu ?>)" aria-label="<?= e($_label) ?>">
+              <span class="material-symbols-outlined" aria-hidden="true"><?= e($_ikon) ?></span>
             </span>
           <?php endif; ?>
         <?php endforeach; ?>
@@ -64,6 +76,14 @@ $berandaUrl  = url(url_beranda_peran($peran));
     </div>
 
     <div class="rail-bottom">
+      <span class="rail-divider" aria-hidden="true"></span>
+      <?php
+      $_sedangDiPengaturan = str_ends_with($_SERVER['SCRIPT_NAME'], '/pengaturan.php');
+      $_tabAktif = $_sedangDiPengaturan ? (string) ($_GET['tab'] ?? 'pribadi') : '';
+      ?>
+      <a href="<?= e(url('pengaturan.php')) ?>" class="rail-link <?= $_sedangDiPengaturan ? 'aktif' : '' ?>" title="Pengaturan" aria-label="Pengaturan" <?= $_sedangDiPengaturan ? 'aria-current="page"' : '' ?>>
+        <span class="material-symbols-outlined" aria-hidden="true">settings</span>
+      </a>
       <?php if (count(daftar_peran()) > 1): ?>
         <a href="<?= e(url('pilih-peran.php')) ?>" class="rail-link" title="Ganti Peran" aria-label="Ganti Peran">
           <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
@@ -92,32 +112,44 @@ $berandaUrl  = url(url_beranda_peran($peran));
     </div>
 
     <nav class="drawer-nav">
-      <?php foreach ($menu as $item):
-          [$label, $path, $tahap] = $item;
-          $ikon  = $item[3] ?? 'circle';
-          $siap  = $tahap <= TAHAP_SELESAI;
-          $aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $path);
+      <?php foreach ($menu as $_item):
+          [$_label, $_path, $_tahapMenu] = $_item;
+          $_ikon  = $_item[3] ?? 'circle';
+          $_siap  = $_tahapMenu <= TAHAP_SELESAI;
+          $_aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $_path);
       ?>
-        <?php if ($siap): ?>
-          <a href="<?= e(url($path)) ?>" class="<?= $aktif ? 'aktif' : '' ?>">
-            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($ikon) ?></span>
-            <span><?= e($label) ?></span>
+        <?php if ($_siap): ?>
+          <a href="<?= e(url($_path)) ?>" class="<?= $_aktif ? 'aktif' : '' ?>">
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($_ikon) ?></span>
+            <span><?= e($_label) ?></span>
           </a>
         <?php else: ?>
           <span class="nonaktif">
-            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($ikon) ?></span>
-            <span><?= e($label) ?></span>
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($_ikon) ?></span>
+            <span><?= e($_label) ?></span>
           </span>
         <?php endif; ?>
       <?php endforeach; ?>
     </nav>
 
+    <div class="drawer-section-label">Profil &amp; Pengaturan</div>
+    <nav class="drawer-nav" style="flex:0 0 auto;">
+      <?php foreach ($_profilMenu as [$_pPath, $_pLabel, $_pIkon, $_pKet, $_pTab]):
+          $_pAktif = $_tabAktif === $_pTab;
+      ?>
+        <a href="<?= e(url($_pPath)) ?>" class="<?= $_pAktif ? 'aktif' : '' ?>">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= e($_pIkon) ?></span>
+          <span><?= e($_pLabel) ?></span>
+        </a>
+      <?php endforeach; ?>
+    </nav>
+
     <div style="border-top:1px solid var(--outline-variant); padding-top:12px; display:flex; flex-direction:column; gap:8px;">
       <div class="user-chip">
-        <div class="avatar-circle <?= $peran !== 'mahasiswa' ? 'avatar-dark' : '' ?>"><?= e($inisial) ?></div>
+        <div class="avatar-circle <?= $peran !== 'mahasiswa' ? 'avatar-dark' : '' ?>"><?= $_avatarHtml ?></div>
         <div class="user-meta" style="display:flex;">
           <strong><?= e($pengguna['nama']) ?></strong>
-          <small><?= e($pengguna['email']) ?></small>
+          <small class="mono"><?= e($_identitasUser) ?></small>
         </div>
       </div>
       <?php if (count(daftar_peran()) > 1): ?>
@@ -147,34 +179,34 @@ $berandaUrl  = url(url_beranda_peran($peran));
             <span class="role-pill-badge"><?= e(NAMA_PERAN[$peran] ?? '-') ?></span>
           </a>
 
-          <!-- Segmented Pill Navigation (Auto-Slide Horizontal) -->
+          <!-- Segmented Pill Navigation -->
           <div class="pill-nav-wrap" id="pillNavWrap">
-            <button type="button" class="pill-scroll-btn pill-scroll-prev" id="pillScrollPrev" aria-label="Geser menu ke kiri">
-              <span class="material-symbols-outlined" aria-hidden="true">chevron_left</span>
-            </button>
             <nav aria-label="Menu utama <?= e(APP_NAME) ?>" class="pill-tabs" id="pillTabs">
-              <?php foreach ($menu as $item):
-                  [$label, $path, $tahap] = $item;
-                  $siap  = $tahap <= TAHAP_SELESAI;
-                  $aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $path);
+              <?php foreach ($menu as $_item):
+                  [$_label, $_path, $_tahapMenu] = $_item;
+                  $_siap  = $_tahapMenu <= TAHAP_SELESAI;
+                  $_aktif = str_ends_with($_SERVER['SCRIPT_NAME'], '/' . $_path);
               ?>
-                <?php if ($siap): ?>
-                  <a href="<?= e(url($path)) ?>" class="pill-tab <?= $aktif ? 'aktif' : '' ?>" <?= $aktif ? 'aria-current="page"' : '' ?>><?= e($label) ?></a>
+                <?php if ($_siap): ?>
+                  <a href="<?= e(url($_path)) ?>" class="pill-tab <?= $_aktif ? 'aktif' : '' ?>" <?= $_aktif ? 'aria-current="page"' : '' ?>><?= e($_label) ?></a>
                 <?php else: ?>
-                  <span class="pill-tab nonaktif" title="Tahap <?= (int) $tahap ?>"><?= e($label) ?></span>
+                  <span class="pill-tab nonaktif" title="Tahap <?= (int) $_tahapMenu ?>"><?= e($_label) ?></span>
                 <?php endif; ?>
               <?php endforeach; ?>
             </nav>
-            <button type="button" class="pill-scroll-btn pill-scroll-next" id="pillScrollNext" aria-label="Geser menu ke kanan">
-              <span class="material-symbols-outlined" aria-hidden="true">chevron_right</span>
-            </button>
           </div>
         </div>
 
         <div class="top-right">
+          <div class="semester-chip" title="Semester Akademik Aktif">
+            <span class="material-symbols-outlined" aria-hidden="true">verified</span>
+            <span><?= date('Y') ?>/<?= date('Y') + 1 ?></span>
+          </div>
+
           <div class="top-search">
             <span class="material-symbols-outlined" aria-hidden="true">search</span>
             <input type="search" id="globalSearch" placeholder="Cari di tabel..." aria-label="Cari di halaman">
+            <kbd class="search-kbd">⌘K</kbd>
           </div>
 
           <button type="button" class="icon-btn-circle" data-toggle-theme aria-label="Ganti mode terang atau gelap" title="Ganti mode terang atau gelap">
@@ -195,14 +227,14 @@ $berandaUrl  = url(url_beranda_peran($peran));
               </div>
               <?php if ($notifTopbar): ?>
                 <ul class="daftar-notif">
-                  <?php foreach ($notifTopbar as $n): ?>
+                  <?php foreach ($notifTopbar as $_n): ?>
                     <li>
-                      <?php if (!empty($n['tautan'])): ?>
-                        <a href="<?= e(url($n['tautan'])) ?>" style="color:var(--on-surface); font-weight:500;"><?= e($n['pesan']) ?></a>
+                      <?php if (!empty($_n['tautan'])): ?>
+                        <a href="<?= e(url($_n['tautan'])) ?>" style="color:var(--on-surface); font-weight:500;"><?= e($_n['pesan']) ?></a>
                       <?php else: ?>
-                        <span><?= e($n['pesan']) ?></span>
+                        <span><?= e($_n['pesan']) ?></span>
                       <?php endif; ?>
-                      <small><?= e(tanggal_id($n['created_at'], true)) ?></small>
+                      <small><?= e(tanggal_id($_n['created_at'], true)) ?></small>
                     </li>
                   <?php endforeach; ?>
                 </ul>
@@ -212,16 +244,39 @@ $berandaUrl  = url(url_beranda_peran($peran));
             </div>
           </div>
 
-          <div class="user-chip">
-            <div class="avatar-circle <?= $peran !== 'mahasiswa' ? 'avatar-dark' : '' ?>"><?= e($inisial) ?></div>
-            <div class="user-meta">
-              <strong><?= e($pengguna['nama']) ?></strong>
-              <small>
-                <?= e(NAMA_PERAN[$peran] ?? '-') ?>
+          <div class="user-menu-wrap">
+            <button type="button" class="user-chip user-chip-btn" id="btnUserMenu" aria-haspopup="true" aria-expanded="false">
+              <div class="avatar-circle <?= $peran !== 'mahasiswa' ? 'avatar-dark' : '' ?>"><?= $_avatarHtml ?></div>
+              <div class="user-meta">
+                <strong><?= e($pengguna['nama']) ?></strong>
+                <small class="mono tabular-nums"><?= e($_identitasUser) ?></small>
+              </div>
+              <span class="material-symbols-outlined user-chip-caret" aria-hidden="true">expand_more</span>
+            </button>
+
+            <div class="user-popover" id="userPopover" role="menu" aria-label="Menu Profil Pengguna">
+              <div class="user-popover-head">
+                <strong><?= e($pengguna['nama']) ?></strong>
+                <small class="mono redup"><?= e($_identitasUser) ?></small>
+              </div>
+              <div class="user-popover-nav">
+                <?php foreach ($_profilMenu as [$_pPath, $_pLabel, $_pIkon]): ?>
+                  <a href="<?= e(url($_pPath)) ?>" role="menuitem">
+                    <span class="material-symbols-outlined" aria-hidden="true"><?= e($_pIkon) ?></span>
+                    <span><?= e($_pLabel) ?></span>
+                  </a>
+                <?php endforeach; ?>
                 <?php if (count(daftar_peran()) > 1): ?>
-                  · <a href="<?= e(url('pilih-peran.php')) ?>">Ganti</a>
+                  <a href="<?= e(url('pilih-peran.php')) ?>" role="menuitem">
+                    <span class="material-symbols-outlined" aria-hidden="true">swap_horiz</span>
+                    <span>Ganti Peran</span>
+                  </a>
                 <?php endif; ?>
-              </small>
+                <button type="button" class="user-popover-logout" data-open-logout role="menuitem">
+                  <span class="material-symbols-outlined" aria-hidden="true">logout</span>
+                  <span>Keluar</span>
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -243,11 +298,11 @@ $berandaUrl  = url(url_beranda_peran($peran));
         </header>
       <?php endif; ?>
 
-      <?php foreach (ambil_flash() as $f):
-          $ikonFlash = $f['tipe'] === 'sukses' ? 'check_circle' : ($f['tipe'] === 'galat' ? 'error' : 'info');
+      <?php foreach (ambil_flash() as $_f):
+          $_ikonFlash = $_f['tipe'] === 'sukses' ? 'check_circle' : ($_f['tipe'] === 'galat' ? 'error' : 'info');
       ?>
-        <div class="alert alert-<?= e($f['tipe']) ?>">
-          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= $ikonFlash ?></span>
-          <span><?= e($f['pesan']) ?></span>
+        <div class="alert alert-<?= e($_f['tipe']) ?>">
+          <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= $_ikonFlash ?></span>
+          <span><?= e($_f['pesan']) ?></span>
         </div>
       <?php endforeach; ?>
