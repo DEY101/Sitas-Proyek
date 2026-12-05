@@ -46,6 +46,7 @@ if (!$diizinkan) {
         'SELECT mahasiswa_id, pembimbing_id, NULL AS penguji_id FROM judul_skripsi WHERE proposal_path = ? LIMIT 1',
         'SELECT j.mahasiswa_id, j.pembimbing_id, NULL AS penguji_id FROM bab_dokumen b JOIN judul_skripsi j ON j.id = b.judul_id WHERE b.file_path = ? LIMIT 1',
         'SELECT j.mahasiswa_id, j.pembimbing_id, s.penguji_id FROM sidang s JOIN judul_skripsi j ON j.id = s.judul_id WHERE s.revisi_path = ? LIMIT 1',
+        'SELECT j.mahasiswa_id, j.pembimbing_id, s.penguji_id FROM sidang_berkas sb JOIN sidang s ON s.id = sb.sidang_id JOIN judul_skripsi j ON j.id = s.judul_id WHERE sb.file_path = ? LIMIT 1',
         'SELECT j.mahasiswa_id, j.pembimbing_id, NULL AS penguji_id FROM naskah_final n JOIN judul_skripsi j ON j.id = n.judul_id WHERE n.file_path = ? LIMIT 1',
         'SELECT pemohon_id AS mahasiswa_id, NULL AS pembimbing_id, NULL AS penguji_id FROM surat WHERE file_path = ? LIMIT 1',
     ];

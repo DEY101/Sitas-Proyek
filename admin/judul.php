@@ -1,14 +1,80 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/judul-helper.php';
 wajib_peran('admin');
 
 $pdo = db();
+pastikan_tabel_perubahan_judul($pdo);
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
 
-    $judulId = (int) ($_POST['judul_id'] ?? 0);
     $aksi = (string) ($_POST['aksi'] ?? '');
+
+    if (in_array($aksi, ['setujui_ubah_judul', 'tolak_ubah_judul'], true)) {
+        $perubahanId = (int) ($_POST['perubahan_id'] ?? 0);
+        $st = $pdo->prepare("SELECT p.*, j.mahasiswa_id, j.pembimbing_id, u.nama AS nama_mahasiswa
+                             FROM perubahan_judul p
+                             JOIN judul_skripsi j ON j.id = p.judul_id
+                             JOIN users u ON u.id = j.mahasiswa_id
+                             WHERE p.id = ? AND p.status = 'menunggu_admin' LIMIT 1");
+        $st->execute([$perubahanId]);
+        $req = $st->fetch();
+        if (!$req) {
+            flash('galat', 'Permintaan perubahan judul tidak ditemukan atau sudah diputuskan.');
+            redirect('admin/judul.php');
+        }
+
+        $adminId = (int) pengguna_login()['id'];
+        if ($aksi === 'setujui_ubah_judul') {
+            $pdo->beginTransaction();
+            try {
+                $pdo->prepare('UPDATE judul_skripsi
+                               SET judul = ?,
+                                   bidang_minat = COALESCE(?, bidang_minat),
+                                   abstrak = COALESCE(?, abstrak)
+                               WHERE id = ?')
+                    ->execute([
+                        $req['judul_baru'],
+                        $req['bidang_baru'] ?: null,
+                        $req['abstrak_baru'] ?: null,
+                        (int) $req['judul_id'],
+                    ]);
+                $pdo->prepare("UPDATE perubahan_judul
+                               SET status = 'disetujui', pemutus_id = ?, diputuskan_at = NOW()
+                               WHERE id = ?")
+                    ->execute([$adminId, $perubahanId]);
+
+                kirim_notifikasi((int) $req['mahasiswa_id'], 'Perubahan redaksi judul Anda telah disetujui Admin dan resmi diperbarui.', 'mahasiswa/judul.php');
+                if (!empty($req['pembimbing_id'])) {
+                    kirim_notifikasi((int) $req['pembimbing_id'], 'Perubahan judul ' . $req['nama_mahasiswa'] . ' telah diverifikasi Admin.', 'dosen/bimbingan.php');
+                }
+                audit_log($adminId, 'SETUJUI_UBAH_JUDUL', 'Judul ID ' . (int) $req['judul_id'] . ' diperbarui menjadi: ' . $req['judul_baru']);
+                $pdo->commit();
+                flash('sukses', 'Perubahan redaksi judul disetujui; pembimbing dan progres bimbingan tetap utuh.');
+            } catch (Throwable $e) {
+                $pdo->rollBack();
+                flash('galat', 'Perubahan judul gagal disimpan.');
+            }
+            redirect('admin/judul.php');
+        }
+
+        $catatan = trim((string) ($_POST['catatan'] ?? ''));
+        if (mb_strlen($catatan) < 10) {
+            flash('galat', 'Alasan penolakan minimal 10 karakter.');
+            redirect('admin/judul.php');
+        }
+        $pdo->prepare("UPDATE perubahan_judul
+                       SET status = 'ditolak', catatan_penolak = ?, pemutus_id = ?, diputuskan_at = NOW()
+                       WHERE id = ?")
+            ->execute([$catatan, $adminId, $perubahanId]);
+        kirim_notifikasi((int) $req['mahasiswa_id'], 'Permintaan perubahan judul ditolak Admin: ' . $catatan, 'mahasiswa/judul.php');
+        audit_log($adminId, 'TOLAK_UBAH_JUDUL', 'Perubahan judul ID ' . $perubahanId . ' ditolak: ' . $catatan);
+        flash('sukses', 'Permintaan perubahan judul ditolak.');
+        redirect('admin/judul.php');
+    }
+
+    $judulId = (int) ($_POST['judul_id'] ?? 0);
 
     $st = $pdo->prepare('SELECT j.*, u.nama AS nama_mahasiswa
                          FROM judul_skripsi j
@@ -121,10 +187,98 @@ $st = $pdo->query("SELECT u.id, u.nama,
                    ORDER BY u.nama");
 $dosen = $st->fetchAll();
 
+$daftarUbahJudul = $pdo->query("SELECT p.*, u.nama AS nama_mahasiswa, u.nim_nidn, d.nama AS nama_pembimbing
+                                FROM perubahan_judul p
+                                JOIN judul_skripsi j ON j.id = p.judul_id
+                                JOIN users u ON u.id = j.mahasiswa_id
+                                LEFT JOIN users d ON d.id = j.pembimbing_id
+                                ORDER BY FIELD(p.status, 'menunggu_admin', 'menunggu_pembimbing', 'disetujui', 'ditolak'), p.created_at DESC
+                                LIMIT 25")->fetchAll();
+$menungguUbahCount = count(array_filter($daftarUbahJudul, fn($r) => $r['status'] === 'menunggu_admin'));
+
 $judulHalaman = 'Verifikasi Judul';
 $subjudulHalaman = 'Periksa pengajuan judul, cek skor kemiripan (BR-01), dan tetapkan dosen pembimbing sesuai kuota (BR-02).';
 require __DIR__ . '/../includes/header.php';
 ?>
+
+<?php if ($daftarUbahJudul): ?>
+<section class="kartu">
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Permintaan perubahan redaksi judul</h2>
+      <?php if ($menungguUbahCount > 0): ?>
+        <span class="lencana lencana-kuning tabular-nums"><?= $menungguUbahCount ?> Menunggu Verifikasi</span>
+      <?php else: ?>
+        <span class="lencana lencana-abu tabular-nums"><?= count($daftarUbahJudul) ?> Riwayat</span>
+      <?php endif; ?>
+    </div>
+  </div>
+  <div class="tabel-bungkus">
+    <table class="tabel">
+      <thead>
+        <tr>
+          <th>Mahasiswa</th>
+          <th>Judul Lama</th>
+          <th>Usulan Judul Baru</th>
+          <th>Pembimbing &amp; Alasan</th>
+          <th>Status / Aksi</th>
+        </tr>
+      </thead>
+      <tbody>
+        <?php foreach ($daftarUbahJudul as $pu):
+            [$lblUbah, $varUbah] = label_status_perubahan_judul($pu['status']);
+        ?>
+          <tr>
+            <td><strong><?= e($pu['nama_mahasiswa']) ?></strong><br><small class="mono redup"><?= e($pu['nim_nidn'] ?: '-') ?></small></td>
+            <td><?= e($pu['judul_lama']) ?></td>
+            <td>
+              <strong><?= e($pu['judul_baru']) ?></strong>
+              <?php if (!empty($pu['bidang_baru']) && $pu['bidang_baru'] !== $pu['bidang_lama']): ?>
+                <br><small class="redup">Bidang: <?= e($pu['bidang_baru']) ?></small>
+              <?php endif; ?>
+            </td>
+            <td>
+              <small class="redup">Pembimbing: <strong><?= e($pu['nama_pembimbing'] ?: '-') ?></strong></small><br>
+              <span><?= e($pu['alasan']) ?></span>
+            </td>
+            <td>
+              <?php if ($pu['status'] === 'menunggu_admin'): ?>
+                <details class="aksi-verifikasi">
+                  <summary class="btn btn-utama btn-sm">Verifikasi</summary>
+                  <div class="panel-verifikasi">
+                    <?php if (!empty($pu['abstrak_baru'])): ?>
+                      <p style="font-size:12.5px; margin-bottom:10px;"><strong>Pembaruan Abstrak</strong><br><?= e($pu['abstrak_baru']) ?></p>
+                    <?php endif; ?>
+                    <form method="post" style="margin-bottom:8px;">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="perubahan_id" value="<?= (int) $pu['id'] ?>">
+                      <input type="hidden" name="aksi" value="setujui_ubah_judul">
+                      <button type="submit" class="btn btn-utama btn-sm">Setujui Perubahan</button>
+                    </form>
+                    <form method="post">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="perubahan_id" value="<?= (int) $pu['id'] ?>">
+                      <input type="hidden" name="aksi" value="tolak_ubah_judul">
+                      <label for="admin-tolak-pj-<?= (int) $pu['id'] ?>">Alasan penolakan</label>
+                      <textarea id="admin-tolak-pj-<?= (int) $pu['id'] ?>" name="catatan" minlength="10" required placeholder="Alasan penolakan minimal 10 karakter..."></textarea>
+                      <button type="submit" class="btn btn-bahaya btn-sm">Tolak</button>
+                    </form>
+                  </div>
+                </details>
+              <?php else: ?>
+                <?= lencana($lblUbah, $varUbah) ?>
+                <?php if ($pu['status'] === 'ditolak' && !empty($pu['catatan_penolak'])): ?>
+                  <br><small class="redup"><?= e($pu['catatan_penolak']) ?></small>
+                <?php endif; ?>
+              <?php endif; ?>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</section>
+<?php endif; ?>
 
 <section class="kartu">
   <div class="toolbar">

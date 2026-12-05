@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/sidang-helper.php';
 wajib_peran('mahasiswa');
 
 $uid = pengguna_login()['id'];
 $pdo = db();
+pastikan_tabel_sidang_berkas($pdo);
 
 $st = $pdo->prepare("SELECT j.* FROM judul_skripsi j
                      WHERE j.mahasiswa_id = ? AND j.status = 'disetujui'
@@ -15,6 +17,75 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
     if (!$judul) {
         flash('galat', 'Judul skripsi Anda belum disetujui.');
+        redirect('mahasiswa/sidang.php');
+    }
+
+    $aksi = (string) ($_POST['aksi'] ?? 'daftar');
+
+    if ($aksi === 'unggah_berkas') {
+        $st = $pdo->prepare("SELECT * FROM sidang
+                             WHERE judul_id = ? AND jenis = 'proposal'
+                             ORDER BY id DESC LIMIT 1");
+        $st->execute([$judul['id']]);
+        $sidangAktif = $st->fetch();
+
+        if (!$sidangAktif) {
+            flash('galat', 'Ajukan pendaftaran sidang proposal terlebih dahulu sebelum mengunggah berkas.');
+            redirect('mahasiswa/sidang.php');
+        }
+        if (in_array($sidangAktif['status'], ['berkas_lengkap', 'terjadwal', 'dinilai'], true)) {
+            flash('info', 'Berkas sidang sudah disetujui lengkap dan tidak perlu diubah.');
+            redirect('mahasiswa/sidang.php');
+        }
+
+        $daftarJenis = daftar_jenis_berkas_sidang();
+        $terunggahLama = berkas_sidang_terunggah($pdo, (int) $sidangAktif['id']);
+        $jumlahDiunggah = 0;
+
+        foreach ($daftarJenis as $jenis => $meta) {
+            $field = 'berkas_' . $jenis;
+            $file = $_FILES[$field] ?? null;
+            if (!$file || ($file['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_NO_FILE) {
+                continue;
+            }
+            $galatUpload = null;
+            $relPath = simpan_berkas_sidang_pdf($file, (int) $sidangAktif['id'], $jenis, (int) $uid, $galatUpload);
+            if ($relPath === null) {
+                flash('galat', $meta['judul'] . ': ' . ($galatUpload ?? 'Gagal mengunggah berkas.'));
+                redirect('mahasiswa/sidang.php');
+            }
+
+            $stUp = $pdo->prepare('INSERT INTO sidang_berkas (sidang_id, jenis, file_path)
+                                   VALUES (?, ?, ?)
+                                   ON DUPLICATE KEY UPDATE file_path = VALUES(file_path)');
+            $stUp->execute([(int) $sidangAktif['id'], $jenis, $relPath]);
+            if (!empty($terunggahLama[$jenis]) && $terunggahLama[$jenis] !== $relPath) {
+                hapus_berkas_sidang_lama($terunggahLama[$jenis]);
+            }
+            $terunggahLama[$jenis] = $relPath;
+            $jumlahDiunggah++;
+        }
+
+        if ($jumlahDiunggah === 0) {
+            flash('galat', 'Pilih minimal satu berkas PDF persyaratan sidang untuk diunggah.');
+            redirect('mahasiswa/sidang.php');
+        }
+
+        if ($sidangAktif['status'] === 'berkas_dikembalikan') {
+            $pdo->prepare("UPDATE sidang SET status = 'didaftarkan', alasan_kembali = NULL WHERE id = ?")
+                ->execute([(int) $sidangAktif['id']]);
+        }
+
+        $totalTerunggah = count($terunggahLama);
+        $adminIds = $pdo->query("SELECT u.id FROM users u JOIN user_roles r ON r.user_id = u.id WHERE r.role = 'admin' AND u.aktif = 1")->fetchAll();
+        $pesanAdmin = $totalTerunggah === count($daftarJenis)
+            ? 'Mahasiswa melengkapi seluruh 5 berkas persyaratan sidang proposal dan menunggu verifikasi Admin.'
+            : 'Mahasiswa mengunggah pembaruan berkas persyaratan sidang proposal (' . $totalTerunggah . '/5 berkas).';
+        foreach ($adminIds as $adm) {
+            kirim_notifikasi((int) $adm['id'], $pesanAdmin, 'admin/berkas.php');
+        }
+        audit_log($uid, 'UNGGAH_BERKAS_SIDANG', 'Mengunggah ' . $jumlahDiunggah . ' berkas sidang ID ' . (int) $sidangAktif['id']);
+        flash('sukses', $jumlahDiunggah . ' berkas persyaratan sidang berhasil disimpan (' . $totalTerunggah . '/' . count($daftarJenis) . ' lengkap).');
         redirect('mahasiswa/sidang.php');
     }
 
@@ -55,6 +126,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
 $sidang = null;
 $bimbingan = 0;
+$berkasTerunggah = [];
 if ($judul) {
     $st = $pdo->prepare("SELECT COUNT(*) FROM logbook
                          WHERE judul_id = ? AND status = 'tervalidasi'");
@@ -69,20 +141,28 @@ if ($judul) {
                          ORDER BY s.id DESC LIMIT 1");
     $st->execute([$judul['id']]);
     $sidang = $st->fetch();
+    if ($sidang) {
+        $berkasTerunggah = berkas_sidang_terunggah($pdo, (int) $sidang['id']);
+    }
 }
 
-$checklistItems = [
-    ['Transkrip Nilai Akademik', 'Diverifikasi oleh admin prodi', $sidang && (int) $sidang['chk_transkrip'] === 1],
-    ['Surat Penelitian', 'Kelengkapan administrasi penelitian', $sidang && (int) $sidang['chk_surat_penelitian'] === 1],
-    ['Naskah Proposal', 'Draf proposal siap uji', $sidang && (int) $sidang['chk_naskah'] === 1],
-    ['Formulir Pendaftaran Sidang', 'Formulir resmi pengajuan sidang', $sidang && (int) $sidang['chk_formulir'] === 1],
-    ['Bebas Tanggungan Pustaka', 'Bebas pinjaman perpustakaan', $sidang && (int) $sidang['chk_pinjaman'] === 1],
-];
+$daftarJenisBerkas = daftar_jenis_berkas_sidang();
+$checklistItems = [];
+foreach ($daftarJenisBerkas as $jenisKey => $meta) {
+    $checklistItems[] = [
+        $jenisKey,
+        $meta['judul'],
+        $meta['ket'],
+        $sidang && (int) $sidang[$meta['kolom']] === 1,
+        $berkasTerunggah[$jenisKey] ?? null,
+    ];
+}
 $syaratTerpenuhi = ($bimbingan >= MIN_BIMBINGAN ? 1 : 0)
     + ($sidang && $sidang['persetujuan_dosen'] ? 1 : 0)
-    + count(array_filter($checklistItems, fn($item) => $item[2]));
+    + count(array_filter($checklistItems, fn($item) => $item[3]));
 $totalSyarat = 2 + count($checklistItems);
 $persenSidang = (int) round(($syaratTerpenuhi / $totalSyarat) * 100);
+$bisaUnggahBerkas = $sidang && !in_array($sidang['status'], ['berkas_lengkap', 'terjadwal', 'dinilai'], true);
 
 $judulHalaman = 'Pendaftaran Sidang';
 $subjudulHalaman = 'Pemeriksaan syarat bimbingan, persetujuan dosen pembimbing, checklist berkas admin, dan jadwal sidang proposal.';
@@ -143,21 +223,70 @@ require __DIR__ . '/../includes/header.php';
           <?= lencana($sidang && $sidang['persetujuan_dosen'] ? 'Disetujui' : 'Menunggu', $sidang && $sidang['persetujuan_dosen'] ? 'hijau' : 'kuning') ?>
         </div>
 
-        <?php foreach ($checklistItems as [$namaItem, $ketItem, $okItem]): ?>
+        <?php if ($sidang && $sidang['status'] === 'berkas_dikembalikan' && !empty($sidang['alasan_kembali'])): ?>
+          <div class="alert alert-galat">
+            <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">error</span>
+            <span>Berkas dikembalikan Admin: <?= e($sidang['alasan_kembali']) ?>. Silakan unggah ulang berkas yang diminta di bawah.</span>
+          </div>
+        <?php endif; ?>
+
+        <?php foreach ($checklistItems as [$jenisKey, $namaItem, $ketItem, $okItem, $fileItem]): ?>
           <div class="checklist-pod">
             <div class="checklist-pod-left">
-              <span class="checklist-pod-icon <?= $okItem ? 'ok' : ($sidang ? 'wait' : 'idle') ?>">
-                <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= $okItem ? 'check' : 'description' ?></span>
+              <span class="checklist-pod-icon <?= $okItem ? 'ok' : ($fileItem || $sidang ? 'wait' : 'idle') ?>">
+                <span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;"><?= $okItem ? 'check' : ($fileItem ? 'task' : 'description') ?></span>
               </span>
               <div>
                 <strong style="display:block; font-size:14px;"><?= e($namaItem) ?></strong>
                 <small class="redup"><?= e($ketItem) ?></small>
               </div>
             </div>
-            <?= lencana($okItem ? 'Terverifikasi' : ($sidang ? 'Menunggu TU' : 'Belum'), $okItem ? 'hijau' : ($sidang ? 'kuning' : 'abu')) ?>
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end;">
+              <?php if ($fileItem): ?>
+                <a class="btn btn-garis btn-sm" href="<?= e(url_berkas($fileItem)) ?>" target="_blank" rel="noopener">
+                  <span class="material-symbols-outlined" aria-hidden="true" style="font-size:15px;">visibility</span>
+                  <span>Lihat PDF</span>
+                </a>
+              <?php endif; ?>
+              <?php if ($okItem): ?>
+                <?= lencana('Terverifikasi', 'hijau') ?>
+              <?php elseif ($fileItem): ?>
+                <?= lencana('Diunggah · Menunggu Admin', 'kuning') ?>
+              <?php elseif ($sidang): ?>
+                <?= lencana('Belum Diunggah', 'merah') ?>
+              <?php else: ?>
+                <?= lencana('Belum', 'abu') ?>
+              <?php endif; ?>
+            </div>
           </div>
         <?php endforeach; ?>
       </div>
+
+      <?php if ($bisaUnggahBerkas): ?>
+        <form method="post" enctype="multipart/form-data" class="kartu-sub" style="display:flex; flex-direction:column; gap:12px;">
+          <?= csrf_field() ?>
+          <input type="hidden" name="aksi" value="unggah_berkas">
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+            <strong style="font-size:14px;">Lengkapi Dokumen Persyaratan Sidang (PDF, maks. 5 MB)</strong>
+            <span class="lencana <?= count($berkasTerunggah) === count($daftarJenisBerkas) ? 'lencana-hijau' : 'lencana-kuning' ?> tabular-nums"><?= count($berkasTerunggah) ?> / <?= count($daftarJenisBerkas) ?> Diunggah</span>
+          </div>
+          <div class="form-grid-2">
+            <?php foreach ($daftarJenisBerkas as $jenisKey => $meta): $sudahAda = !empty($berkasTerunggah[$jenisKey]); ?>
+              <div>
+                <label for="berkas-<?= e($jenisKey) ?>" style="margin-top:0;">
+                  <?= e($meta['judul']) ?>
+                  <small class="redup">(<?= $sudahAda ? 'sudah ada, pilih untuk ganti' : 'wajib PDF' ?>)</small>
+                </label>
+                <input type="file" id="berkas-<?= e($jenisKey) ?>" name="berkas_<?= e($jenisKey) ?>" accept="application/pdf">
+              </div>
+            <?php endforeach; ?>
+          </div>
+          <button type="submit" class="btn btn-utama">
+            <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+            <span>Unggah Kelengkapan Berkas</span>
+          </button>
+        </form>
+      <?php endif; ?>
 
       <div class="kartu-sub" style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px;">
         <?php if ($sidang): ?>

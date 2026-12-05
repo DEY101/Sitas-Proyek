@@ -172,6 +172,16 @@ CREATE TABLE sidang (
   FOREIGN KEY (ruang_id)   REFERENCES master_ruang(id)
 ) ENGINE=InnoDB;
 
+CREATE TABLE sidang_berkas (
+  id         INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  sidang_id  INT UNSIGNED NOT NULL,
+  jenis      ENUM('transkrip','surat_penelitian','naskah','formulir','pinjaman') NOT NULL,
+  file_path  VARCHAR(255) NOT NULL,
+  updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  UNIQUE KEY uniq_sidang_jenis (sidang_id, jenis),
+  FOREIGN KEY (sidang_id) REFERENCES sidang(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 CREATE TABLE sidang_nilai (
   id               INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
   sidang_id        INT UNSIGNED NOT NULL UNIQUE,
@@ -228,6 +238,24 @@ CREATE TABLE ganti_pembimbing (
   created_at         TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   FOREIGN KEY (judul_id)           REFERENCES judul_skripsi(id) ON DELETE CASCADE,
   FOREIGN KEY (pembimbing_baru_id) REFERENCES users(id)
+) ENGINE=InnoDB;
+
+CREATE TABLE perubahan_judul (
+  id              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  judul_id        INT UNSIGNED NOT NULL,
+  judul_lama      VARCHAR(255) NOT NULL,
+  judul_baru      VARCHAR(255) NOT NULL,
+  bidang_lama     VARCHAR(100) NULL,
+  bidang_baru     VARCHAR(100) NULL,
+  abstrak_baru    TEXT NULL,
+  alasan          TEXT NOT NULL,
+  status          ENUM('menunggu_pembimbing','menunggu_admin','disetujui','ditolak') NOT NULL DEFAULT 'menunggu_pembimbing',
+  catatan_penolak TEXT NULL,
+  pemutus_id      INT UNSIGNED NULL,
+  created_at      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  diputuskan_at   DATETIME NULL,
+  FOREIGN KEY (judul_id)   REFERENCES judul_skripsi(id) ON DELETE CASCADE,
+  FOREIGN KEY (pemutus_id) REFERENCES users(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;
 
 -- ---------- Notifikasi dan audit (FR-30, FR-31) ----------

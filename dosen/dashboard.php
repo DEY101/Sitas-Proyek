@@ -1,9 +1,11 @@
 <?php
 require_once __DIR__ . '/../includes/auth.php';
+require_once __DIR__ . '/../includes/judul-helper.php';
 wajib_peran('dosen');
 
 $uid = pengguna_login()['id'];
 $pdo = db();
+pastikan_tabel_perubahan_judul($pdo);
 
 // Daftar mahasiswa bimbingan beserta jumlah bimbingan tervalidasi dan bab disetujui
 $st = $pdo->prepare("SELECT j.id, j.judul, u.nama, u.nim_nidn,
@@ -28,6 +30,12 @@ $babMenunggu = (int) $st->fetchColumn();
 $st = $pdo->prepare("SELECT COUNT(*) FROM sidang WHERE penguji_id = ? AND status = 'terjadwal'");
 $st->execute([$uid]);
 $jadwalMenguji = (int) $st->fetchColumn();
+
+$st = $pdo->prepare("SELECT COUNT(*) FROM perubahan_judul p
+                     JOIN judul_skripsi j ON j.id = p.judul_id
+                     WHERE j.pembimbing_id = ? AND p.status = 'menunggu_pembimbing'");
+$st->execute([$uid]);
+$ubahJudulMenunggu = (int) $st->fetchColumn();
 
 $jumlah = count($bimbingan);
 $siapSidangCount = count(array_filter($bimbingan, fn($b) => (int) $b['tervalidasi'] >= MIN_BIMBINGAN));
@@ -114,6 +122,12 @@ require __DIR__ . '/../includes/header.php';
         <span><strong style="display:block; font-size:13.5px;">Menguji &amp; Penilaian</strong><small class="redup"><?= $jadwalMenguji ?> jadwal aktif</small></span>
         <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
       </a>
+      <?php if ($ubahJudulMenunggu > 0): ?>
+        <a href="<?= e(url('dosen/bimbingan.php')) ?>" class="card-interactive-link" style="padding:12px 16px;">
+          <span><strong style="display:block; font-size:13.5px;">Perubahan Judul</strong><small style="color:var(--warning); font-weight:600;"><?= $ubahJudulMenunggu ?> permintaan menunggu</small></span>
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+        </a>
+      <?php endif; ?>
     </article>
 
     <article class="kartu" style="display:flex; flex-direction:column; gap:14px;">
