@@ -135,7 +135,8 @@ CREATE TABLE master_periode (
 CREATE TABLE master_aturan (
   kunci      VARCHAR(50) PRIMARY KEY,
   nilai      VARCHAR(100) NOT NULL,
-  keterangan VARCHAR(200) NULL
+  keterangan VARCHAR(200) NULL,
+  terkunci   TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
 CREATE TABLE master_template (

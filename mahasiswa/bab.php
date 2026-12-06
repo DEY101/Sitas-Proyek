@@ -102,28 +102,32 @@ require __DIR__ . '/../includes/header.php';
     <?php endfor; ?>
   </section>
 
-  <div class="dua-kolom">
-    <section class="kartu">
-      <h2 class="judul-kartu">Unggah dokumen Bab</h2>
-      <form method="post" enctype="multipart/form-data">
-        <?= csrf_field() ?>
-        <label for="bab" style="margin-top:0;">Pilih Bab</label>
-        <select id="bab" name="bab" required>
-          <option value="">Pilih Bab</option>
-          <?php for ($i = 1; $i <= 5; $i++): ?>
-            <option value="<?= $i ?>">Bab <?= $i ?></option>
-          <?php endfor; ?>
-        </select>
-        <label for="dokumen">File PDF (maksimal 5 MB)</label>
-        <input type="file" id="dokumen" name="dokumen" accept="application/pdf" required>
-        <button type="submit" class="btn btn-utama btn-penuh">
-          <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
-          <span>Unggah Dokumen Bab</span>
-        </button>
-      </form>
+  <div class="dua-kolom" style="align-items:stretch;">
+    <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+      <div>
+        <h2 class="judul-kartu">Unggah dokumen Bab</h2>
+        <form method="post" enctype="multipart/form-data">
+          <?= csrf_field() ?>
+          <label for="bab" style="margin-top:0;">Pilih Bab</label>
+          <select id="bab" name="bab" required>
+            <option value="">Pilih Bab</option>
+            <?php for ($i = 1; $i <= 5; $i++): ?>
+              <option value="<?= $i ?>">Bab <?= $i ?></option>
+            <?php endfor; ?>
+          </select>
+          <label for="dokumen">File PDF (maksimal 5 MB)</label>
+          <input type="file" id="dokumen" name="dokumen" accept="application/pdf" required>
+          <button type="submit" class="btn btn-utama btn-penuh">
+            <span class="material-symbols-outlined" aria-hidden="true">cloud_upload</span>
+            <span>Unggah Dokumen Bab</span>
+          </button>
+        </form>
+      </div>
+      <p class="redup" style="font-size:12px;">Unggahan baru pada Bab yang sama otomatis membuat versi berikutnya untuk ditinjau pembimbing.</p>
     </section>
 
-    <section class="kartu">
+    <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+      <div>
       <div class="toolbar">
         <div style="display:flex; align-items:center; gap:10px;">
           <h2 class="judul-kartu">Versi dokumen</h2>
@@ -158,6 +162,18 @@ require __DIR__ . '/../includes/header.php';
       <?php else: ?>
         <p class="redup">Belum ada dokumen Bab yang diunggah.</p>
       <?php endif; ?>
+      </div>
+      <?php
+      $babDisetujuiCount = count(array_filter($babTerakhir, fn($b) => $b['status'] === 'disetujui'));
+      $babMenungguCount  = count(array_filter($babTerakhir, fn($b) => $b['status'] === 'menunggu_dosen'));
+      ?>
+      <div class="kartu-sub" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <strong style="display:block; font-size:13.5px;">Ringkasan Progres Bab 1–5</strong>
+          <small class="redup"><?= $babDisetujuiCount ?> / 5 bab disetujui · <?= $babMenungguCount ?> menunggu review dosen</small>
+        </div>
+        <a href="<?= e(url('mahasiswa/logbook.php')) ?>" class="btn btn-garis btn-sm">Buka Logbook</a>
+      </div>
     </section>
   </div>
 <?php endif; ?>

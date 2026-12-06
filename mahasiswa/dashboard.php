@@ -310,8 +310,8 @@ require __DIR__ . '/../includes/header.php';
   </article>
 </section>
 
-<!-- Bottom Row: Dewan Pembimbing + Logbook Table -->
-<section class="bento-grid" style="align-items:start;">
+<!-- Bottom Row: Notifikasi + Ringkasan Sidang & Logbook Table -->
+<section class="bento-grid">
   <div class="col-4" style="display:flex; flex-direction:column; gap:16px;">
     <article class="kartu" style="display:flex; flex-direction:column; gap:14px;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
@@ -344,6 +344,25 @@ require __DIR__ . '/../includes/header.php';
       </div>
       <span class="material-symbols-outlined" aria-hidden="true" style="color:var(--on-surface-variant);">arrow_forward</span>
     </a>
+
+    <article class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:12px; flex:1;">
+      <div style="display:flex; align-items:center; justify-content:space-between;">
+        <h2 class="judul-kartu" style="margin:0;">Ketentuan &amp; Jadwal Sidang</h2>
+        <span class="stat-icon-pill"><span class="material-symbols-outlined" aria-hidden="true" style="font-size:18px;">rule</span></span>
+      </div>
+      <?php if ($sidang && !empty($sidang['jadwal'])): ?>
+        <div class="kartu-sub">
+          <small class="redup" style="display:block; font-size:11.5px;">Jadwal Terkonfirmasi</small>
+          <strong style="display:block; margin-top:2px;"><?= e(tanggal_id($sidang['jadwal'], true)) ?> WIB</strong>
+        </div>
+      <?php endif; ?>
+      <dl class="rincian" style="margin-top:0;">
+        <dt>Min. Bimbingan</dt><dd class="tabular-nums"><?= MIN_BIMBINGAN ?> sesi valid</dd>
+        <dt>Ambang Kemiripan</dt><dd class="tabular-nums">&lt; <?= AMBANG_KEMIRIPAN ?>%</dd>
+        <dt>Status Naskah Final</dt><dd><?= e($naskahFinal ? ucfirst(str_replace('_', ' ', $naskahFinal['status'])) : 'Belum diunggah') ?></dd>
+      </dl>
+      <a href="<?= e(url('mahasiswa/surat.php')) ?>" class="btn btn-garis btn-sm btn-penuh">Buka Surat &amp; Template</a>
+    </article>
   </div>
 
   <!-- Logbook History Table -->
@@ -390,7 +409,15 @@ require __DIR__ . '/../includes/header.php';
         </table>
       </div>
     <?php else: ?>
-      <p class="redup">Belum ada catatan bimbingan. <?= $judul && $judul['status'] === 'disetujui' ? 'Klik "Catat Bimbingan" untuk memulai.' : '' ?></p>
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <p class="redup">Belum ada catatan bimbingan. <?= $judul && $judul['status'] === 'disetujui' ? 'Klik "Catat Bimbingan" untuk memulai.' : '' ?></p>
+        <div class="kartu-sub" style="display:flex; flex-direction:column; gap:8px;">
+          <strong style="font-size:13.5px;">Panduan Alur Awal</strong>
+          <small class="redup">1. Ajukan judul dan proposal awal PDF melalui menu Pengajuan Judul.</small>
+          <small class="redup">2. Setelah dosen pembimbing ditetapkan, catat sesi bimbingan rutin minimal <?= MIN_BIMBINGAN ?> kali.</small>
+          <small class="redup">3. Unggah draf Bab 1–5 secara bertahap dan lengkapi 5 dokumen syarat sidang proposal.</small>
+        </div>
+      </div>
     <?php endif; ?>
   </article>
 </section>

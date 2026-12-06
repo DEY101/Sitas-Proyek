@@ -206,7 +206,7 @@ $_profilMenu = menu_profil_items();
           <div class="top-search">
             <span class="material-symbols-outlined" aria-hidden="true">search</span>
             <input type="search" id="globalSearch" placeholder="Cari di tabel..." aria-label="Cari di halaman">
-            <kbd class="search-kbd">⌘K</kbd>
+            <kbd class="search-kbd"></search></kbd>
           </div>
 
           <button type="button" class="icon-btn-circle" data-toggle-theme aria-label="Ganti mode terang atau gelap" title="Ganti mode terang atau gelap">

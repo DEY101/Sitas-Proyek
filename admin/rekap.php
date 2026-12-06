@@ -25,7 +25,7 @@ $subjudulHalaman = 'Pantau distribusi peran pengguna, antrean verifikasi judul/s
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<section class="grid-stat">
+<section class="grid-stat grid-stat-3">
   <?= kartu_statistik('Mahasiswa', $mahasiswa, 'Pengguna berperan mahasiswa', 'school', 'secondary') ?>
   <?= kartu_statistik('Dosen', $dosen, 'Pengguna berperan dosen', 'supervisor_account') ?>
   <?= kartu_statistik('Admin', $admin, 'Pengguna berperan admin', 'admin_panel_settings') ?>

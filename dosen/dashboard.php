@@ -37,6 +37,32 @@ $st = $pdo->prepare("SELECT COUNT(*) FROM perubahan_judul p
 $st->execute([$uid]);
 $ubahJudulMenunggu = (int) $st->fetchColumn();
 
+$st = $pdo->prepare("SELECT 'logbook' AS tipe, l.id, u.nama AS nama_mahasiswa, l.topik AS ringkasan, l.tanggal AS waktu
+                     FROM logbook l
+                     JOIN judul_skripsi j ON j.id = l.judul_id
+                     JOIN users u ON u.id = j.mahasiswa_id
+                     WHERE j.pembimbing_id = ? AND l.status = 'menunggu_dosen'
+                     UNION ALL
+                     SELECT 'bab' AS tipe, b.id, u.nama AS nama_mahasiswa, CONCAT('Bab ', b.bab, ' (v', b.versi, ')') AS ringkasan, b.created_at AS waktu
+                     FROM bab_dokumen b
+                     JOIN judul_skripsi j ON j.id = b.judul_id
+                     JOIN users u ON u.id = j.mahasiswa_id
+                     WHERE j.pembimbing_id = ? AND b.status = 'menunggu_dosen'
+                     ORDER BY waktu DESC
+                     LIMIT 6");
+$st->execute([$uid, $uid]);
+$antreanDosen = $st->fetchAll();
+
+$st = $pdo->prepare("SELECT s.jadwal, s.jenis, j.judul, u.nama AS nama_mahasiswa, r.nama AS nama_ruang
+                     FROM sidang s
+                     JOIN judul_skripsi j ON j.id = s.judul_id
+                     JOIN users u ON u.id = j.mahasiswa_id
+                     LEFT JOIN master_ruang r ON r.id = s.ruang_id
+                     WHERE s.penguji_id = ? AND s.status = 'terjadwal'
+                     ORDER BY s.jadwal ASC LIMIT 4");
+$st->execute([$uid]);
+$jadwalUjiList = $st->fetchAll();
+
 $jumlah = count($bimbingan);
 $siapSidangCount = count(array_filter($bimbingan, fn($b) => (int) $b['tervalidasi'] >= MIN_BIMBINGAN));
 $notifikasi = notifikasi_terbaru($uid, 5);
@@ -50,7 +76,7 @@ require __DIR__ . '/../includes/header.php';
 ?>
 
 <!-- KPI Row -->
-<section class="grid-stat">
+<section class="grid-stat grid-stat-4">
   <?= kartu_statistik('Perlu Validasi', ($logbookMenunggu + $babMenunggu) . ' Berkas', $logbookMenunggu . ' Logbook • ' . $babMenunggu . ' Draf Bab', 'pending_actions', 'primary') ?>
   <?= kartu_statistik('Kuota Pembimbing', $jumlah . ' / ' . KUOTA_PEMBIMBING, 'Tersisa ' . max(0, KUOTA_PEMBIMBING - $jumlah) . ' slot aktif', 'groups') ?>
   <?= kartu_statistik('Siap Maju Sidang', $siapSidangCount . ' Mhs', 'Minimal ' . MIN_BIMBINGAN . ' bimbingan valid', 'verified') ?>
@@ -58,8 +84,9 @@ require __DIR__ . '/../includes/header.php';
 </section>
 
 <!-- Advisee Queue & Quick Actions -->
-<section class="bento-grid" style="align-items:start;">
-  <article class="kartu col-8">
+<section class="bento-grid">
+  <div class="col-8" style="display:flex; flex-direction:column; gap:20px;">
+    <article class="kartu">
     <div class="toolbar">
       <div style="display:flex; align-items:center; gap:10px;">
         <h2 class="judul-kartu">Mahasiswa Bimbingan Aktif</h2>
@@ -105,7 +132,59 @@ require __DIR__ . '/../includes/header.php';
     <?php else: ?>
       <p class="redup">Belum ada mahasiswa bimbingan aktif.</p>
     <?php endif; ?>
-  </article>
+    </article>
+
+    <article class="kartu" style="display:flex; flex-direction:column; gap:14px; flex:1;">
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <h2 class="judul-kartu" style="margin:0;">Antrean Validasi &amp; Jadwal Menguji</h2>
+        <span class="lencana lencana-kuning tabular-nums"><?= count($antreanDosen) ?> Menunggu</span>
+      </div>
+      <?php if ($antreanDosen): ?>
+        <div class="tabel-bungkus">
+          <table class="tabel">
+            <thead>
+              <tr><th>Jenis</th><th>Mahasiswa</th><th>Topik / Dokumen</th><th>Tanggal</th><th>Aksi</th></tr>
+            </thead>
+            <tbody>
+              <?php foreach ($antreanDosen as $ant): ?>
+                <tr>
+                  <td><?= lencana($ant['tipe'] === 'logbook' ? 'Logbook' : 'Draf Bab', $ant['tipe'] === 'logbook' ? 'biru' : 'kuning') ?></td>
+                  <td><strong><?= e($ant['nama_mahasiswa']) ?></strong></td>
+                  <td><?= e($ant['ringkasan']) ?></td>
+                  <td class="tabular-nums" style="white-space:nowrap;"><?= e(tanggal_id($ant['waktu'])) ?></td>
+                  <td><a class="btn btn-garis btn-sm" href="<?= e(url($ant['tipe'] === 'logbook' ? 'dosen/logbook.php' : 'dosen/bab.php')) ?>">Tinjau</a></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php elseif ($jadwalUjiList): ?>
+        <div class="tabel-bungkus">
+          <table class="tabel">
+            <thead><tr><th>Mahasiswa</th><th>Judul</th><th>Ruang</th><th>Jadwal</th></tr></thead>
+            <tbody>
+              <?php foreach ($jadwalUjiList as $ju): ?>
+                <tr>
+                  <td><strong><?= e($ju['nama_mahasiswa']) ?></strong></td>
+                  <td><?= e($ju['judul']) ?></td>
+                  <td><?= e($ju['nama_ruang'] ?: '-') ?></td>
+                  <td class="tabular-nums"><?= e(tanggal_id($ju['jadwal'], true)) ?></td>
+                </tr>
+              <?php endforeach; ?>
+            </tbody>
+          </table>
+        </div>
+      <?php else: ?>
+        <div class="kartu-sub" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+          <div>
+            <strong style="display:block; font-size:13.5px;">Semua antrean bimbingan bersih</strong>
+            <small class="redup">Tidak ada logbook, draf bab, maupun jadwal menguji yang tertunda saat ini.</small>
+          </div>
+          <a href="<?= e(url('dosen/maju-sidang.php')) ?>" class="btn btn-garis btn-sm">Cek Kesiapan Sidang</a>
+        </div>
+      <?php endif; ?>
+    </article>
+  </div>
 
   <div class="col-4" style="display:flex; flex-direction:column; gap:16px;">
     <article class="kartu" style="display:flex; flex-direction:column; gap:12px;">
@@ -130,7 +209,7 @@ require __DIR__ . '/../includes/header.php';
       <?php endif; ?>
     </article>
 
-    <article class="kartu" style="display:flex; flex-direction:column; gap:14px;">
+    <article class="kartu" style="display:flex; flex-direction:column; gap:14px; flex:1;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
         <h2 class="judul-kartu" style="margin:0;">Notifikasi Terbaru</h2>
         <span class="lencana lencana-coral"><?= count($notifikasi) ?></span>

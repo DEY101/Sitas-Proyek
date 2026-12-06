@@ -83,25 +83,29 @@ require __DIR__ . '/../includes/header.php';
     </div>
   </section>
 
-  <div class="dua-kolom">
-    <section class="kartu">
-      <h2 class="judul-kartu">Tambah catatan bimbingan</h2>
-      <form method="post">
-        <?= csrf_field() ?>
-        <label for="tanggal" style="margin-top:0;">Tanggal bimbingan</label>
-        <input type="date" id="tanggal" name="tanggal" required value="<?= date('Y-m-d') ?>">
-        <label for="topik">Topik</label>
-        <input type="text" id="topik" name="topik" required minlength="5" maxlength="200" placeholder="Contoh: Perbaikan metode penelitian Bab 3">
-        <label for="uraian">Uraian bimbingan</label>
-        <textarea id="uraian" name="uraian" required minlength="10" placeholder="Ringkas hasil diskusi dan rencana tindak lanjut..."></textarea>
-        <button type="submit" class="btn btn-utama btn-penuh">
-          <span class="material-symbols-outlined" aria-hidden="true">send</span>
-          <span>Kirim Catatan Bimbingan</span>
-        </button>
-      </form>
+  <div class="dua-kolom" style="align-items:stretch;">
+    <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+      <div>
+        <h2 class="judul-kartu">Tambah catatan bimbingan</h2>
+        <form method="post">
+          <?= csrf_field() ?>
+          <label for="tanggal" style="margin-top:0;">Tanggal bimbingan</label>
+          <input type="date" id="tanggal" name="tanggal" required value="<?= date('Y-m-d') ?>">
+          <label for="topik">Topik</label>
+          <input type="text" id="topik" name="topik" required minlength="5" maxlength="200" placeholder="Contoh: Perbaikan metode penelitian Bab 3">
+          <label for="uraian">Uraian bimbingan</label>
+          <textarea id="uraian" name="uraian" required minlength="10" placeholder="Ringkas hasil diskusi dan rencana tindak lanjut..."></textarea>
+          <button type="submit" class="btn btn-utama btn-penuh">
+            <span class="material-symbols-outlined" aria-hidden="true">send</span>
+            <span>Kirim Catatan Bimbingan</span>
+          </button>
+        </form>
+      </div>
+      <p class="redup" style="font-size:12px;">Catatan bimbingan yang divalidasi pembimbing dihitung untuk syarat maju sidang.</p>
     </section>
 
-    <section class="kartu">
+    <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+      <div>
       <div class="toolbar">
         <div style="display:flex; align-items:center; gap:10px;">
           <h2 class="judul-kartu">Riwayat bimbingan</h2>
@@ -137,6 +141,21 @@ require __DIR__ . '/../includes/header.php';
       <?php else: ?>
         <p class="redup">Belum ada catatan bimbingan.</p>
       <?php endif; ?>
+      </div>
+      <?php $sisaBimbingan = max(0, MIN_BIMBINGAN - $tervalidasi); ?>
+      <div class="kartu-sub" style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+        <div>
+          <strong style="display:block; font-size:13.5px;">Target Minimal Bimbingan</strong>
+          <small class="redup">
+            <?= $sisaBimbingan > 0
+                ? 'Butuh ' . $sisaBimbingan . ' sesi tervalidasi lagi sebelum mendaftar sidang proposal.'
+                : 'Syarat minimal ' . MIN_BIMBINGAN . ' sesi bimbingan sudah terpenuhi.' ?>
+          </small>
+        </div>
+        <a href="<?= e(url($sisaBimbingan > 0 ? 'mahasiswa/bab.php' : 'mahasiswa/sidang.php')) ?>" class="btn btn-garis btn-sm">
+          <?= $sisaBimbingan > 0 ? 'Unggah Dokumen Bab' : 'Daftar Sidang' ?>
+        </a>
+      </div>
     </section>
   </div>
 <?php endif; ?>

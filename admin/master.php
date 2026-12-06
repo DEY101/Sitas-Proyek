@@ -5,6 +5,9 @@ wajib_peran('admin');
 
 $pdo = db();
 pastikan_file_template($pdo);
+if (!$pdo->query("SHOW COLUMNS FROM master_aturan LIKE 'terkunci'")->fetch()) {
+    $pdo->exec('ALTER TABLE master_aturan ADD COLUMN terkunci TINYINT(1) NOT NULL DEFAULT 0');
+}
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     csrf_check();
@@ -33,12 +36,65 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $nilai = trim((string) ($_POST['nilai'] ?? ''));
         $keterangan = trim((string) ($_POST['keterangan'] ?? ''));
         if ($kunci !== '' && $nilai !== '') {
+            $stCek = $pdo->prepare('SELECT terkunci FROM master_aturan WHERE kunci = ? LIMIT 1');
+            $stCek->execute([$kunci]);
+            $terkunci = $stCek->fetchColumn();
+            if ($terkunci !== false && (int) $terkunci === 1) {
+                flash('galat', 'Aturan "' . $kunci . '" sedang terkunci. Buka kunci terlebih dahulu untuk mengubahnya.');
+                redirect('admin/master.php');
+            }
             $pdo->prepare('INSERT INTO master_aturan (kunci, nilai, keterangan)
                            VALUES (?, ?, ?) ON DUPLICATE KEY UPDATE nilai = VALUES(nilai), keterangan = VALUES(keterangan)')
                 ->execute([$kunci, $nilai, $keterangan]);
             audit_log(pengguna_login()['id'], 'UBAH_MASTER_ATURAN', 'Mengubah aturan ' . $kunci);
             flash('sukses', 'Aturan berhasil disimpan.');
         }
+    } elseif ($aksi === 'edit_aturan') {
+        $kunciLama  = trim((string) ($_POST['kunci_lama'] ?? ''));
+        $kunciBaru  = trim((string) ($_POST['kunci'] ?? ''));
+        $nilai      = trim((string) ($_POST['nilai'] ?? ''));
+        $keterangan = trim((string) ($_POST['keterangan'] ?? ''));
+
+        $stCek = $pdo->prepare('SELECT * FROM master_aturan WHERE kunci = ? LIMIT 1');
+        $stCek->execute([$kunciLama]);
+        $rowAturan = $stCek->fetch();
+        if (!$rowAturan) {
+            flash('galat', 'Aturan tidak ditemukan.');
+            redirect('admin/master.php');
+        }
+        if ((int) ($rowAturan['terkunci'] ?? 0) === 1) {
+            flash('galat', 'Aturan "' . $kunciLama . '" sedang terkunci. Buka kunci terlebih dahulu.');
+            redirect('admin/master.php');
+        }
+        if ($kunciBaru === '' || $nilai === '') {
+            flash('galat', 'Kunci dan nilai aturan wajib diisi.');
+            redirect('admin/master.php');
+        }
+        if ($kunciBaru !== $kunciLama) {
+            $stDup = $pdo->prepare('SELECT COUNT(*) FROM master_aturan WHERE kunci = ?');
+            $stDup->execute([$kunciBaru]);
+            if ((int) $stDup->fetchColumn() > 0) {
+                flash('galat', 'Kunci aturan "' . $kunciBaru . '" sudah digunakan.');
+                redirect('admin/master.php');
+            }
+        }
+        $pdo->prepare('UPDATE master_aturan SET kunci = ?, nilai = ?, keterangan = ? WHERE kunci = ?')
+            ->execute([$kunciBaru, $nilai, $keterangan !== '' ? $keterangan : null, $kunciLama]);
+        audit_log(pengguna_login()['id'], 'UBAH_MASTER_ATURAN', 'Memperbarui aturan ' . $kunciLama . ' -> ' . $kunciBaru . ' = ' . $nilai);
+        flash('sukses', 'Aturan "' . $kunciBaru . '" berhasil diperbarui.');
+    } elseif ($aksi === 'kunci_aturan') {
+        $kunci = trim((string) ($_POST['kunci'] ?? ''));
+        $stCek = $pdo->prepare('SELECT terkunci FROM master_aturan WHERE kunci = ? LIMIT 1');
+        $stCek->execute([$kunci]);
+        $cur = $stCek->fetchColumn();
+        if ($cur === false) {
+            flash('galat', 'Aturan tidak ditemukan.');
+            redirect('admin/master.php');
+        }
+        $baru = (int) $cur === 1 ? 0 : 1;
+        $pdo->prepare('UPDATE master_aturan SET terkunci = ? WHERE kunci = ?')->execute([$baru, $kunci]);
+        audit_log(pengguna_login()['id'], $baru ? 'KUNCI_MASTER_ATURAN' : 'BUKA_KUNCI_MASTER_ATURAN', ($baru ? 'Mengunci' : 'Membuka kunci') . ' aturan ' . $kunci);
+        flash('sukses', $baru ? 'Aturan "' . $kunci . '" berhasil dikunci.' : 'Kunci aturan "' . $kunci . '" berhasil dibuka.');
     } elseif ($aksi === 'template') {
         $nama = trim((string) ($_POST['nama'] ?? ''));
         if ($nama === '') {
@@ -128,21 +184,63 @@ $subjudulHalaman = 'Kelola ruang sidang, periode akademik, aturan bisnis sistem,
 require __DIR__ . '/../includes/header.php';
 ?>
 
-<section class="dua-kolom">
-  <section class="kartu">
+<section class="dua-kolom" style="align-items:stretch;">
+  <section class="kartu" style="display:flex; flex-direction:column; gap:14px;">
     <h2 class="judul-kartu">Ruang sidang</h2>
-    <form method="post" class="aksi-baris" style="flex-wrap:nowrap; margin-bottom:14px;"><?= csrf_field() ?><input type="hidden" name="aksi" value="ruang"><input type="text" name="nama" required placeholder="Nama ruang"><button class="btn btn-utama btn-sm">Tambah</button></form>
+    <form method="post" class="aksi-baris" style="flex-wrap:nowrap; margin-bottom:2px;"><?= csrf_field() ?><input type="hidden" name="aksi" value="ruang"><input type="text" name="nama" required placeholder="Nama ruang"><button class="btn btn-utama btn-sm">Tambah</button></form>
     <div class="tabel-bungkus"><table class="tabel"><tbody><?php foreach ($ruang as $r): ?><tr><td><strong><?= e($r['nama']) ?></strong></td><td style="text-align:right;"><?= lencana($r['aktif'] ? 'Aktif' : 'Nonaktif', $r['aktif'] ? 'hijau' : 'abu') ?></td></tr><?php endforeach; ?></tbody></table></div>
   </section>
 
-  <section class="kartu">
+  <section class="kartu" style="display:flex; flex-direction:column; gap:14px;">
     <h2 class="judul-kartu">Periode sidang</h2>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="periode"><label style="margin-top:0;">Nama periode</label><input type="text" name="nama" required placeholder="Contoh: Sidang Proposal Genap 2026/2027"><label>Tanggal mulai</label><input type="date" name="tgl_mulai" required><label>Tanggal selesai</label><input type="date" name="tgl_selesai" required><button class="btn btn-utama btn-penuh">Tambah periode</button></form>
+    <?php if ($periode): ?>
+      <div class="tabel-bungkus"><table class="tabel"><tbody><?php foreach ($periode as $pr): ?><tr><td><strong><?= e($pr['nama']) ?></strong><br><small class="redup tabular-nums"><?= e(tanggal_id($pr['tgl_mulai'])) ?> – <?= e(tanggal_id($pr['tgl_selesai'])) ?></small></td></tr><?php endforeach; ?></tbody></table></div>
+    <?php endif; ?>
   </section>
 
-  <section class="kartu">
+  <section class="kartu" style="display:flex; flex-direction:column; gap:14px;">
     <h2 class="judul-kartu">Aturan bisnis</h2>
     <form method="post"><?= csrf_field() ?><input type="hidden" name="aksi" value="aturan"><label style="margin-top:0;">Kunci</label><input type="text" name="kunci" required placeholder="contoh: ambang_kemiripan"><label>Nilai</label><input type="text" name="nilai" required><label>Keterangan</label><input type="text" name="keterangan"><button class="btn btn-utama btn-penuh">Simpan aturan</button></form>
+    <?php if ($aturan): ?>
+      <div class="tabel-bungkus"><table class="tabel"><tbody><?php foreach ($aturan as $at):
+          $dikunci = (int) ($at['terkunci'] ?? 0) === 1;
+      ?><tr>
+        <td>
+          <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+            <strong class="mono"><?= e($at['kunci']) ?></strong>
+            <?php if ($dikunci): ?>
+              <span class="lencana lencana-kuning">Terkunci</span>
+            <?php endif; ?>
+          </div>
+          <?php if (!empty($at['keterangan'])): ?><small class="redup"><?= e($at['keterangan']) ?></small><?php endif; ?>
+        </td>
+        <td style="text-align:right; white-space:nowrap;">
+          <div class="aksi-baris" style="justify-content:flex-end; align-items:center; gap:6px; flex-wrap:nowrap;">
+            <span class="lencana lencana-abu mono tabular-nums"><?= e($at['nilai']) ?></span>
+            <button type="button"
+                    class="icon-btn-circle"
+                    style="width:34px; height:34px;<?= $dikunci ? ' opacity:0.45; cursor:not-allowed;' : '' ?>"
+                    <?= $dikunci ? 'disabled title="Aturan terkunci. Buka kunci terlebih dahulu untuk mengedit."' : 'data-edit-aturan data-kunci="' . e($at['kunci']) . '" data-nilai="' . e($at['nilai']) . '" data-keterangan="' . e($at['keterangan'] ?? '') . '" title="Edit aturan"' ?>
+                    aria-label="Edit aturan <?= e($at['kunci']) ?>">
+              <span class="material-symbols-outlined" aria-hidden="true" style="font-size:17px;">edit</span>
+            </button>
+            <form method="post" style="display:inline;">
+              <?= csrf_field() ?>
+              <input type="hidden" name="aksi" value="kunci_aturan">
+              <input type="hidden" name="kunci" value="<?= e($at['kunci']) ?>">
+              <button type="submit"
+                      class="icon-btn-circle"
+                      style="width:34px; height:34px;<?= $dikunci ? ' color:var(--primary); border-color:var(--primary);' : '' ?>"
+                      title="<?= $dikunci ? 'Terkunci (klik untuk membuka kunci)' : 'Terbuka (klik untuk mengunci aturan)' ?>"
+                      aria-label="<?= $dikunci ? 'Buka kunci' : 'Kunci' ?> <?= e($at['kunci']) ?>">
+                <span class="material-symbols-outlined" aria-hidden="true" style="font-size:17px;"><?= $dikunci ? 'lock' : 'lock_open' ?></span>
+              </button>
+            </form>
+          </div>
+        </td>
+      </tr><?php endforeach; ?></tbody></table></div>
+    <?php endif; ?>
   </section>
 
   <section class="kartu">
@@ -218,6 +316,34 @@ require __DIR__ . '/../includes/header.php';
   </form>
 </dialog>
 
+<dialog id="dialogEditAturan" style="max-width:460px;">
+  <form method="post" style="display:flex; flex-direction:column; gap:12px;">
+    <?= csrf_field() ?>
+    <input type="hidden" name="aksi" value="edit_aturan">
+    <input type="hidden" name="kunci_lama" id="editAturanKunciLama" value="">
+    <h3 style="margin:0;">Edit Aturan Bisnis</h3>
+    <div>
+      <label for="editAturanKunci" style="margin-top:0;">Kunci</label>
+      <input type="text" id="editAturanKunci" name="kunci" required maxlength="50">
+    </div>
+    <div>
+      <label for="editAturanNilai" style="margin-top:0;">Nilai</label>
+      <input type="text" id="editAturanNilai" name="nilai" required maxlength="100">
+    </div>
+    <div>
+      <label for="editAturanKet" style="margin-top:0;">Keterangan</label>
+      <input type="text" id="editAturanKet" name="keterangan" maxlength="200">
+    </div>
+    <div class="dialog-aksi" style="margin-top:8px;">
+      <button type="button" class="btn btn-garis btn-sm" id="btnBatalEditAturan">Batal</button>
+      <button type="submit" class="btn btn-utama btn-sm">
+        <span class="material-symbols-outlined" aria-hidden="true" style="font-size:16px;">save</span>
+        <span>Simpan Aturan</span>
+      </button>
+    </div>
+  </form>
+</dialog>
+
 <script>
   (function () {
     var dlg = document.getElementById('dialogEditTemplate');
@@ -225,23 +351,42 @@ require __DIR__ . '/../includes/header.php';
     var namaInp = document.getElementById('editTemplateNama');
     var fileInp = document.getElementById('editTemplateFile');
     var btnBatal = document.getElementById('btnBatalEditTemplate');
-    if (!dlg) return;
-    document.querySelectorAll('[data-edit-template]').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        idInp.value = btn.getAttribute('data-id') || '';
-        namaInp.value = btn.getAttribute('data-nama') || '';
-        if (fileInp) fileInp.value = '';
-        dlg.showModal();
+    if (dlg) {
+      document.querySelectorAll('[data-edit-template]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          idInp.value = btn.getAttribute('data-id') || '';
+          namaInp.value = btn.getAttribute('data-nama') || '';
+          if (fileInp) fileInp.value = '';
+          dlg.showModal();
+        });
       });
-    });
-    if (btnBatal) {
-      btnBatal.addEventListener('click', function () { dlg.close(); });
+      if (btnBatal) {
+        btnBatal.addEventListener('click', function () { dlg.close(); });
+      }
+    }
+
+    var dlgAt = document.getElementById('dialogEditAturan');
+    var atLama = document.getElementById('editAturanKunciLama');
+    var atKunci = document.getElementById('editAturanKunci');
+    var atNilai = document.getElementById('editAturanNilai');
+    var atKet = document.getElementById('editAturanKet');
+    var btnBatalAt = document.getElementById('btnBatalEditAturan');
+    if (dlgAt) {
+      document.querySelectorAll('[data-edit-aturan]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var k = btn.getAttribute('data-kunci') || '';
+          atLama.value = k;
+          atKunci.value = k;
+          atNilai.value = btn.getAttribute('data-nilai') || '';
+          atKet.value = btn.getAttribute('data-keterangan') || '';
+          dlgAt.showModal();
+        });
+      });
+      if (btnBatalAt) {
+        btnBatalAt.addEventListener('click', function () { dlgAt.close(); });
+      }
     }
   })();
 </script>
-
-<?php if ($periode): ?><section class="kartu"><h2 class="judul-kartu">Daftar periode</h2><div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Nama</th><th>Mulai</th><th>Selesai</th></tr></thead><tbody><?php foreach ($periode as $p): ?><tr><td><strong><?= e($p['nama']) ?></strong></td><td class="tabular-nums"><?= e(tanggal_id($p['tgl_mulai'])) ?></td><td class="tabular-nums"><?= e(tanggal_id($p['tgl_selesai'])) ?></td></tr><?php endforeach; ?></tbody></table></div></section><?php endif; ?>
-
-<section class="kartu"><h2 class="judul-kartu">Daftar aturan</h2><div class="tabel-bungkus"><table class="tabel"><thead><tr><th>Kunci</th><th>Nilai</th><th>Keterangan</th></tr></thead><tbody><?php foreach ($aturan as $a): ?><tr><td><code><?= e($a['kunci']) ?></code></td><td class="tabular-nums"><strong><?= e($a['nilai']) ?></strong></td><td class="redup"><?= e($a['keterangan'] ?: '-') ?></td></tr><?php endforeach; ?></tbody></table></div></section>
 
 <?php require __DIR__ . '/../includes/footer.php'; ?>

@@ -104,28 +104,31 @@ require __DIR__ . '/../includes/header.php';
   <?= kartu_statistik('Menunggu Proses', $suratMenunggu, 'Dalam antrean Admin Prodi', 'hourglass_top') ?>
 </section>
 
-<div class="dua-kolom">
-  <section class="kartu">
-    <h2 class="judul-kartu">Ajukan surat</h2>
-    <form method="post" enctype="multipart/form-data">
-      <?= csrf_field() ?>
-      <label for="jenis-surat" style="margin-top:0;">Jenis dokumen</label>
-      <select id="jenis-surat" name="template_id" required>
-        <option value="">Pilih dokumen</option>
-        <?php foreach ($templates as $t): ?>
-          <option value="<?= (int) $t['id'] ?>"><?= e($t['nama']) ?></option>
-        <?php endforeach; ?>
-      </select>
-      <label for="dokumen-surat">Lampiran dokumen (PDF, maksimal 5 MB)</label>
-      <input type="file" id="dokumen-surat" name="dokumen" accept="application/pdf" required>
-      <button type="submit" class="btn btn-utama btn-penuh">
-        <span class="material-symbols-outlined" aria-hidden="true">send</span>
-        <span>Kirim Pengajuan Surat</span>
-      </button>
-    </form>
+<div class="dua-kolom" style="align-items:stretch;">
+  <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:14px;">
+    <div>
+      <h2 class="judul-kartu">Ajukan surat</h2>
+      <form method="post" enctype="multipart/form-data">
+        <?= csrf_field() ?>
+        <label for="jenis-surat" style="margin-top:0;">Jenis dokumen</label>
+        <select id="jenis-surat" name="template_id" required>
+          <option value="">Pilih dokumen</option>
+          <?php foreach ($templates as $t): ?>
+            <option value="<?= (int) $t['id'] ?>"><?= e($t['nama']) ?></option>
+          <?php endforeach; ?>
+        </select>
+        <label for="dokumen-surat">Lampiran dokumen (PDF, maksimal 5 MB)</label>
+        <input type="file" id="dokumen-surat" name="dokumen" accept="application/pdf" required>
+        <button type="submit" class="btn btn-utama btn-penuh">
+          <span class="material-symbols-outlined" aria-hidden="true">send</span>
+          <span>Kirim Pengajuan Surat</span>
+        </button>
+      </form>
+    </div>
+    <p class="redup" style="font-size:12px;">Dokumen yang disetujui Admin akan memperoleh nomor surat resmi secara otomatis.</p>
   </section>
 
-  <section class="kartu">
+  <section class="kartu" style="display:flex; flex-direction:column; gap:14px;">
     <div class="toolbar">
       <div style="display:flex; align-items:center; gap:10px;">
         <h2 class="judul-kartu">Riwayat surat</h2>
@@ -163,7 +166,15 @@ require __DIR__ . '/../includes/header.php';
         </table>
       </div>
     <?php else: ?>
-      <p class="redup">Belum ada pengajuan surat.</p>
+      <div style="display:flex; flex-direction:column; gap:12px; flex:1; justify-content:space-between;">
+        <p class="redup">Belum ada pengajuan surat.</p>
+        <div class="kartu-sub" style="display:flex; flex-direction:column; gap:6px;">
+          <strong style="font-size:13.5px;">Alur Pengajuan Dokumen</strong>
+          <small class="redup">1. Buka atau unduh template resmi yang sesuai pada daftar di bawah.</small>
+          <small class="redup">2. Lengkapi berkas dan simpan dalam format PDF (maksimal 5 MB).</small>
+          <small class="redup">3. Pilih jenis dokumen di formulir samping, unggah PDF, lalu tunggu verifikasi dan penerbitan nomor oleh Admin Prodi.</small>
+        </div>
+      </div>
     <?php endif; ?>
   </section>
 </div>

@@ -1197,6 +1197,14 @@ code {
   gap: 20px;
 }
 
+.grid-stat-3 {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.grid-stat-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
 .stat {
   padding: 20px;
   display: flex;
@@ -2942,6 +2950,11 @@ dialog p {
     grid-column: span 12;
   }
 
+  .grid-stat-3,
+  .grid-stat-4 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   .dua-kolom {
     grid-template-columns: 1fr;
   }
@@ -2985,7 +2998,9 @@ dialog p {
     grid-template-columns: 1fr;
   }
 
-  .bento-2x2 {
+  .bento-2x2,
+  .grid-stat-3,
+  .grid-stat-4 {
     grid-template-columns: 1fr;
   }
 

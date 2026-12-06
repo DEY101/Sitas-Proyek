@@ -114,8 +114,9 @@ require __DIR__ . '/../includes/header.php';
   ) ?>
 </section>
 
-<section class="dua-kolom">
-  <section class="kartu" style="display:flex; flex-direction:column; gap:16px;">
+<section class="dua-kolom" style="align-items:stretch;">
+  <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+    <div style="display:flex; flex-direction:column; gap:16px;">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
       <h2 class="judul-kartu" style="margin:0;">Hasil sidang dan revisi</h2>
       <?php if ($sidang): ?>
@@ -149,9 +150,14 @@ require __DIR__ . '/../includes/header.php';
     <?php else: ?>
       <p class="redup">Belum ada sidang yang dinilai oleh dosen penguji.</p>
     <?php endif; ?>
+    </div>
+    <div class="kartu-sub">
+      <small class="redup">Unggah berkas revisi PDF setelah pelaksanaan dan penilaian sidang agar diperiksa dosen penguji.</small>
+    </div>
   </section>
 
-  <section class="kartu" style="display:flex; flex-direction:column; gap:16px;">
+  <section class="kartu" style="display:flex; flex-direction:column; justify-content:space-between; gap:16px;">
+    <div style="display:flex; flex-direction:column; gap:16px;">
     <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
       <h2 class="judul-kartu" style="margin:0;">Naskah final</h2>
       <?php if ($naskah): ?>
@@ -187,6 +193,10 @@ require __DIR__ . '/../includes/header.php';
         <span>Naskah final dapat dikirim setelah revisi pasca-sidang disetujui oleh penguji.</span>
       </div>
     <?php endif; ?>
+    </div>
+    <div class="kartu-sub">
+      <small class="redup">Arsip naskah final akan memperoleh kebijakan akses (publik, internal, atau ditunda) dari Admin Prodi.</small>
+    </div>
   </section>
 </section>
 

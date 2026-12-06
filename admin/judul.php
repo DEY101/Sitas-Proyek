@@ -74,6 +74,67 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         redirect('admin/judul.php');
     }
 
+    if (in_array($aksi, ['setujui_ganti_pembimbing', 'tolak_ganti_pembimbing'], true)) {
+        $gantiId = (int) ($_POST['ganti_id'] ?? 0);
+        $st = $pdo->prepare("SELECT g.*, j.id AS judul_id, j.mahasiswa_id, j.pembimbing_id, j.status AS status_judul, u.nama AS nama_mahasiswa
+                             FROM ganti_pembimbing g
+                             JOIN judul_skripsi j ON j.id = g.judul_id
+                             JOIN users u ON u.id = j.mahasiswa_id
+                             WHERE g.id = ? AND g.status = 'menunggu' LIMIT 1");
+        $st->execute([$gantiId]);
+        $req = $st->fetch();
+        if (!$req || $req['status_judul'] !== 'disetujui') {
+            flash('galat', 'Permohonan ganti pembimbing tidak ditemukan atau sudah diproses.');
+            redirect('admin/judul.php');
+        }
+
+        $adminId = (int) pengguna_login()['id'];
+        if ($aksi === 'setujui_ganti_pembimbing') {
+            $pembimbingBaruId = (int) ($_POST['pembimbing_baru_id'] ?? 0);
+            $hasil = terapkan_ganti_pembimbing($pdo, [
+                'id'             => (int) $req['judul_id'],
+                'mahasiswa_id'   => (int) $req['mahasiswa_id'],
+                'pembimbing_id'  => (int) ($req['pembimbing_id'] ?? 0),
+                'nama_mahasiswa' => $req['nama_mahasiswa'],
+            ], $pembimbingBaruId, $adminId, (string) $req['alasan'], $gantiId);
+            flash($hasil['ok'] ? 'sukses' : 'galat', $hasil['pesan']);
+            redirect('admin/judul.php');
+        }
+
+        $alasanTolak = trim((string) ($_POST['alasan_tolak'] ?? ''));
+        if (mb_strlen($alasanTolak) < 10) {
+            flash('galat', 'Alasan penolakan minimal 10 karakter.');
+            redirect('admin/judul.php');
+        }
+        $pdo->prepare("UPDATE ganti_pembimbing SET status = 'ditolak' WHERE id = ?")->execute([$gantiId]);
+        kirim_notifikasi((int) $req['mahasiswa_id'], 'Permohonan ganti pembimbing ditolak Admin: ' . $alasanTolak, 'mahasiswa/judul.php');
+        audit_log($adminId, 'TOLAK_GANTI_PEMBIMBING', 'Permohonan ID ' . $gantiId . ' ditolak: ' . $alasanTolak);
+        flash('sukses', 'Permohonan ganti pembimbing ditolak.');
+        redirect('admin/judul.php');
+    }
+
+    if ($aksi === 'ganti_pembimbing_langsung') {
+        $judulId = (int) ($_POST['judul_id'] ?? 0);
+        $pembimbingBaruId = (int) ($_POST['pembimbing_baru_id'] ?? 0);
+        $alasan = trim((string) ($_POST['alasan'] ?? ''));
+        $st = $pdo->prepare("SELECT j.*, u.nama AS nama_mahasiswa
+                             FROM judul_skripsi j JOIN users u ON u.id = j.mahasiswa_id
+                             WHERE j.id = ? AND j.status = 'disetujui' LIMIT 1");
+        $st->execute([$judulId]);
+        $judulAktif = $st->fetch();
+        if (!$judulAktif) {
+            flash('galat', 'Judul aktif tidak ditemukan.');
+            redirect('admin/judul.php?status=' . urlencode($_POST['status_kembali'] ?? 'disetujui'));
+        }
+        if (mb_strlen($alasan) < 10) {
+            flash('galat', 'Alasan penggantian pembimbing minimal 10 karakter.');
+            redirect('admin/judul.php?status=' . urlencode($_POST['status_kembali'] ?? 'disetujui'));
+        }
+        $hasil = terapkan_ganti_pembimbing($pdo, $judulAktif, $pembimbingBaruId, (int) pengguna_login()['id'], $alasan, null);
+        flash($hasil['ok'] ? 'sukses' : 'galat', $hasil['pesan']);
+        redirect('admin/judul.php?status=' . urlencode($_POST['status_kembali'] ?? 'disetujui'));
+    }
+
     $judulId = (int) ($_POST['judul_id'] ?? 0);
 
     $st = $pdo->prepare('SELECT j.*, u.nama AS nama_mahasiswa
@@ -196,6 +257,18 @@ $daftarUbahJudul = $pdo->query("SELECT p.*, u.nama AS nama_mahasiswa, u.nim_nidn
                                 LIMIT 25")->fetchAll();
 $menungguUbahCount = count(array_filter($daftarUbahJudul, fn($r) => $r['status'] === 'menunggu_admin'));
 
+$daftarGantiPembimbing = $pdo->query("SELECT g.*, j.judul, j.pembimbing_id AS pembimbing_lama_id,
+                                           m.nama AS nama_mahasiswa, m.nim_nidn,
+                                           dl.nama AS nama_pembimbing_lama, db.nama AS nama_pembimbing_baru
+                                    FROM ganti_pembimbing g
+                                    JOIN judul_skripsi j ON j.id = g.judul_id
+                                    JOIN users m ON m.id = j.mahasiswa_id
+                                    LEFT JOIN users dl ON dl.id = j.pembimbing_id
+                                    LEFT JOIN users db ON db.id = g.pembimbing_baru_id
+                                    ORDER BY FIELD(g.status, 'menunggu', 'disetujui', 'ditolak'), g.created_at DESC
+                                    LIMIT 25")->fetchAll();
+$menungguGantiCount = count(array_filter($daftarGantiPembimbing, fn($r) => $r['status'] === 'menunggu'));
+
 $judulHalaman = 'Verifikasi Judul';
 $subjudulHalaman = 'Periksa pengajuan judul, cek skor kemiripan (BR-01), dan tetapkan dosen pembimbing sesuai kuota (BR-02).';
 require __DIR__ . '/../includes/header.php';
@@ -270,6 +343,84 @@ require __DIR__ . '/../includes/header.php';
                 <?php if ($pu['status'] === 'ditolak' && !empty($pu['catatan_penolak'])): ?>
                   <br><small class="redup"><?= e($pu['catatan_penolak']) ?></small>
                 <?php endif; ?>
+              <?php endif; ?>
+            </td>
+          </tr>
+        <?php endforeach; ?>
+      </tbody>
+    </table>
+  </div>
+</section>
+<?php endif; ?>
+
+<?php if ($daftarGantiPembimbing): ?>
+<section class="kartu">
+  <div class="toolbar">
+    <div style="display:flex; align-items:center; gap:10px;">
+      <h2 class="judul-kartu">Permohonan ganti dosen pembimbing</h2>
+      <?php if ($menungguGantiCount > 0): ?>
+        <span class="lencana lencana-kuning tabular-nums"><?= $menungguGantiCount ?> Menunggu</span>
+      <?php else: ?>
+        <span class="lencana lencana-abu tabular-nums"><?= count($daftarGantiPembimbing) ?> Riwayat</span>
+      <?php endif; ?>
+    </div>
+  </div>
+  <div class="tabel-bungkus">
+    <table class="tabel">
+      <thead>
+        <tr><th>Mahasiswa &amp; Judul</th><th>Pembimbing Saat Ini / Pengganti</th><th>Alasan</th><th>Status / Aksi</th></tr>
+      </thead>
+      <tbody>
+        <?php foreach ($daftarGantiPembimbing as $gp):
+            $varGp = $gp['status'] === 'disetujui' ? 'hijau' : ($gp['status'] === 'ditolak' ? 'merah' : 'kuning');
+        ?>
+          <tr>
+            <td>
+              <strong><?= e($gp['nama_mahasiswa']) ?></strong> <small class="mono redup"><?= e($gp['nim_nidn'] ?: '-') ?></small><br>
+              <small class="redup"><?= e($gp['judul']) ?></small>
+            </td>
+            <td>
+              <small class="redup">Saat ini: <strong><?= e($gp['nama_pembimbing_lama'] ?: '-') ?></strong></small>
+              <?php if (!empty($gp['nama_pembimbing_baru'])): ?>
+                <br><small>Pengganti: <strong><?= e($gp['nama_pembimbing_baru']) ?></strong></small>
+              <?php endif; ?>
+            </td>
+            <td><?= e($gp['alasan']) ?></td>
+            <td>
+              <?php if ($gp['status'] === 'menunggu'): ?>
+                <details class="aksi-verifikasi">
+                  <summary class="btn btn-utama btn-sm">Tetapkan</summary>
+                  <div class="panel-verifikasi">
+                    <form method="post" style="margin-bottom:8px;">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="ganti_id" value="<?= (int) $gp['id'] ?>">
+                      <input type="hidden" name="aksi" value="setujui_ganti_pembimbing">
+                      <label for="gp-dosen-<?= (int) $gp['id'] ?>">Pembimbing pengganti</label>
+                      <select id="gp-dosen-<?= (int) $gp['id'] ?>" name="pembimbing_baru_id" required>
+                        <option value="">Pilih dosen pengganti</option>
+                        <?php foreach ($dosen as $d):
+                            $penuh = (int) $d['jumlah'] >= KUOTA_PEMBIMBING;
+                            $sama = (int) $d['id'] === (int) ($gp['pembimbing_lama_id'] ?? 0);
+                        ?>
+                          <option value="<?= (int) $d['id'] ?>" <?= ($penuh || $sama) ? 'disabled' : '' ?>>
+                            <?= e($d['nama']) ?> (<?= (int) $d['jumlah'] ?>/<?= KUOTA_PEMBIMBING ?>)<?= $sama ? ' - Aktif' : '' ?>
+                          </option>
+                        <?php endforeach; ?>
+                      </select>
+                      <button type="submit" class="btn btn-utama btn-sm">Setujui &amp; Pindahkan</button>
+                    </form>
+                    <form method="post">
+                      <?= csrf_field() ?>
+                      <input type="hidden" name="ganti_id" value="<?= (int) $gp['id'] ?>">
+                      <input type="hidden" name="aksi" value="tolak_ganti_pembimbing">
+                      <label for="gp-tolak-<?= (int) $gp['id'] ?>">Alasan penolakan</label>
+                      <textarea id="gp-tolak-<?= (int) $gp['id'] ?>" name="alasan_tolak" minlength="10" required placeholder="Alasan penolakan minimal 10 karakter..."></textarea>
+                      <button type="submit" class="btn btn-bahaya btn-sm">Tolak</button>
+                    </form>
+                  </div>
+                </details>
+              <?php else: ?>
+                <?= lencana(ucfirst($gp['status']), $varGp) ?>
               <?php endif; ?>
             </td>
           </tr>
@@ -363,6 +514,33 @@ require __DIR__ . '/../includes/header.php';
                   <?= lencana(ucfirst(str_replace('_', ' ', $j['status'])), $j['status'] === 'disetujui' ? 'hijau' : 'merah') ?>
                   <?php if ($j['status'] === 'ditolak' && $j['alasan_penolakan']): ?>
                     <br><small class="redup"><?= e($j['alasan_penolakan']) ?></small>
+                  <?php elseif ($j['status'] === 'disetujui'): ?>
+                    <details class="aksi-verifikasi" style="margin-top:6px;">
+                      <summary class="btn btn-garis btn-sm">Ganti pembimbing</summary>
+                      <div class="panel-verifikasi">
+                        <form method="post">
+                          <?= csrf_field() ?>
+                          <input type="hidden" name="judul_id" value="<?= (int) $j['id'] ?>">
+                          <input type="hidden" name="aksi" value="ganti_pembimbing_langsung">
+                          <input type="hidden" name="status_kembali" value="<?= e($statusFilter) ?>">
+                          <label for="gpl-dosen-<?= (int) $j['id'] ?>">Pembimbing baru</label>
+                          <select id="gpl-dosen-<?= (int) $j['id'] ?>" name="pembimbing_baru_id" required>
+                            <option value="">Pilih dosen pengganti</option>
+                            <?php foreach ($dosen as $d):
+                                $penuh = (int) $d['jumlah'] >= KUOTA_PEMBIMBING;
+                                $sama = (int) $d['id'] === (int) ($j['pembimbing_id'] ?? 0);
+                            ?>
+                              <option value="<?= (int) $d['id'] ?>" <?= ($penuh || $sama) ? 'disabled' : '' ?>>
+                                <?= e($d['nama']) ?> (<?= (int) $d['jumlah'] ?>/<?= KUOTA_PEMBIMBING ?>)<?= $sama ? ' - Aktif' : '' ?>
+                              </option>
+                            <?php endforeach; ?>
+                          </select>
+                          <label for="gpl-alasan-<?= (int) $j['id'] ?>">Alasan penggantian</label>
+                          <textarea id="gpl-alasan-<?= (int) $j['id'] ?>" name="alasan" minlength="10" required placeholder="Misal: dosen cuti / penyesuaian kuota prodi..."></textarea>
+                          <button type="submit" class="btn btn-utama btn-sm">Simpan Penggantian</button>
+                        </form>
+                      </div>
+                    </details>
                   <?php endif; ?>
                 <?php endif; ?>
               </td>
