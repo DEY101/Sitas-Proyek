@@ -16,6 +16,8 @@ if (!in_array($alamat, ['127.0.0.1', '::1', 'cli'], true)) {
 }
 header('Content-Type: text/plain; charset=utf-8');
 
+require_once __DIR__ . '/../config/database.php';
+
 $pdo = db();
 
 if ((int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() > 0) {
