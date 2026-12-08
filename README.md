@@ -26,10 +26,12 @@ File `config/config.php` sengaja tidak dilacak Git karena bersifat lokal.
 
 ### 3. Instalasi database
 
-1. Buka `http://localhost/phpmyadmin`.
-2. Pilih tab **Import**.
+1. Buka `http://localhost/phpmyadmin`, lalu buat database baru bernama `sitas_db` (atau sesuai `DB_NAME` di `config/config.php`).
+2. Pilih database tersebut, lalu buka tab **Import**.
 3. Pilih `database/schema.sql`, lalu jalankan.
-4. Buka `http://localhost/sitas/database/seed.php` satu kali untuk mengisi data demo.
+4. Jalankan seeder satu kali untuk mengisi data demo:
+   - lewat browser: buka `http://localhost/sitas/database/seed.php`
+   - atau lewat terminal: `php database/seed.php`
 
 Setelah seeder selesai, buka `http://localhost/sitas/login.php`.
 
@@ -84,5 +86,5 @@ Tahap yang sudah selesai dilacak melalui `TAHAP_SELESAI` di konfigurasi.
 ## Masalah umum
 
 - **Halaman putih atau error 500:** aktifkan `display_errors=On` di `C:\xampp\php\php.ini`, lalu restart Apache.
-- **Database tidak dapat dihubungi:** pastikan MySQL aktif dan `database/schema.sql` sudah diimport.
+- **Database tidak dapat dihubungi:** pastikan MySQL aktif, database `sitas_db` sudah dibuat, `database/schema.sql` sudah diimport, dan `config/config.php` sudah disalin dari `config/config.example.php`.
 - **Halaman 404:** pastikan nama folder dan nilai `BASE_URL` sesuai.
